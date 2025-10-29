@@ -33,7 +33,7 @@ const formSchema = insertClienteSchema.extend({
   telefono: z.string().optional(),
   noteContatto: z.string().optional(),
   campagna: z.string().optional(),
-});
+}).omit({ contattoId: true });
 
 export default function ClientiPage() {
   const { toast } = useToast();

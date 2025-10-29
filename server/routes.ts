@@ -263,7 +263,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         telefono: z.string().optional(),
         noteContatto: z.string().optional(),
         campagna: z.string().optional(),
-      });
+      }).partial({ contattoId: true });
       const validatedData = schema.parse(req.body);
       const cliente = await storage.createCliente(validatedData);
       res.status(201).json(cliente);
