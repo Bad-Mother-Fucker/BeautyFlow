@@ -191,6 +191,8 @@ export const opportunityCustomer = pgTable("opportunity_customer", {
 export const appuntamenti = pgTable("appuntamenti", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   clienteId: integer("cliente_id").references(() => clienti.id).notNull(),
+  operatoreId: integer("operatore_id").references(() => operatori.id),
+  cabina: integer("cabina"), // Cabin number (1-4)
   dataOra: timestamp("data_ora").notNull(),
   presenza: boolean("presenza").default(false),
   prepagato: boolean("prepagato").default(false),
@@ -482,6 +484,10 @@ export const appuntamentiRelations = relations(appuntamenti, ({ one, many }) => 
   cliente: one(clienti, {
     fields: [appuntamenti.clienteId],
     references: [clienti.id],
+  }),
+  operatore: one(operatori, {
+    fields: [appuntamenti.operatoreId],
+    references: [operatori.id],
   }),
   promozione: one(promozioni, {
     fields: [appuntamenti.promozioneId],

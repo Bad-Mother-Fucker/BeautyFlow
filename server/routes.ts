@@ -393,6 +393,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/appuntamenti-trattamenti", isAuthenticated, async (req, res) => {
+    try {
+      const { appuntamentoId, trattamentoId } = req.body;
+      if (!appuntamentoId || !trattamentoId) {
+        return res.status(400).json({ message: "appuntamentoId and trattamentoId are required" });
+      }
+      await storage.createAppuntamentoTrattamento(appuntamentoId, trattamentoId);
+      res.status(201).json({ message: "Relation created successfully" });
+    } catch (error) {
+      console.error("Error creating appuntamento-trattamento relation:", error);
+      res.status(500).json({ message: "Failed to create relation" });
+    }
+  });
+
   // ============================================
   // Trattamenti Routes
   // ============================================

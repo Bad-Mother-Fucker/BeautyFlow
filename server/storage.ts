@@ -118,6 +118,9 @@ export interface IStorage {
   updateAppuntamento(id: number, data: Partial<InsertAppuntamento>): Promise<Appuntamento>;
   deleteAppuntamento(id: number): Promise<void>;
 
+  // Appuntamenti-Trattamenti (many-to-many relation)
+  createAppuntamentoTrattamento(appuntamentoId: number, trattamentoId: number): Promise<void>;
+
   // Trattamenti
   createTrattamento(data: InsertTrattamento): Promise<Trattamento>;
   getTrattamenti(): Promise<Trattamento[]>;
@@ -704,6 +707,17 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAppuntamento(id: number): Promise<void> {
     await db.delete(appuntamenti).where(eq(appuntamenti.id, id));
+  }
+
+  // ============================================
+  // Appuntamenti-Trattamenti (many-to-many relation)
+  // ============================================
+
+  async createAppuntamentoTrattamento(appuntamentoId: number, trattamentoId: number): Promise<void> {
+    await db.insert(appuntamentiTrattamenti).values({
+      appuntamentoId,
+      trattamentoId,
+    });
   }
 
   // ============================================

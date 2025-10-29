@@ -63,7 +63,7 @@ import {
 } from "date-fns";
 import { it } from "date-fns/locale";
 import { insertAppuntamentoSchema } from "@shared/schema";
-import type { Appuntamento, Cliente, Operatore } from "@shared/schema";
+import type { Appuntamento, Cliente, Operatore, Trattamento } from "@shared/schema";
 import { z } from "zod";
 
 export default function AppuntamentiPage() {
@@ -282,6 +282,9 @@ export default function AppuntamentiPage() {
 
 const appuntamentoFormSchema = z.object({
   clienteId: z.number().min(1, "Seleziona un cliente"),
+  operatoreId: z.number().nullable().optional(),
+  cabina: z.number().min(1).max(4).nullable().optional(),
+  trattamentoId: z.number().nullable().optional(),
   data: z.date(),
   ora: z.string().regex(/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, "Formato ora non valido (HH:mm)"),
   presenza: z.boolean().nullable(),
@@ -310,10 +313,17 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
     queryKey: ["/api/operatori"],
   });
 
+  const { data: trattamenti } = useQuery<Trattamento[]>({
+    queryKey: ["/api/trattamenti"],
+  });
+
   const form = useForm<AppuntamentoFormData>({
     resolver: zodResolver(appuntamentoFormSchema),
     defaultValues: {
       clienteId: 0,
+      operatoreId: null,
+      cabina: null,
+      trattamentoId: null,
       data: new Date(),
       ora: "09:00",
       presenza: null,
@@ -331,7 +341,7 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
 
   const createMutation = useMutation({
     mutationFn: async (data: AppuntamentoFormData) => {
-      const { data: dateValue, ora, ...rest } = data;
+      const { data: dateValue, ora, trattamentoId, ...rest } = data;
       const [hours, minutes] = ora.split(":").map(Number);
       const dataOra = set(dateValue, { hours, minutes, seconds: 0, milliseconds: 0 });
 
@@ -340,6 +350,8 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
         dataOra: dataOra.toISOString(),
       };
 
+      if (rest.operatoreId !== null) payload.operatoreId = rest.operatoreId;
+      if (rest.cabina !== null) payload.cabina = rest.cabina;
       if (rest.stato) payload.stato = rest.stato;
       if (rest.presenza !== null) payload.presenza = rest.presenza;
       if (rest.prepagato !== null) payload.prepagato = rest.prepagato;
@@ -354,7 +366,16 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
       console.log("Creating appuntamento with payload:", payload);
 
       const response = await apiRequest("POST", "/api/appuntamenti", payload);
-      return response.json();
+      const createdAppuntamento = await response.json();
+
+      if (trattamentoId !== null) {
+        await apiRequest("POST", "/api/appuntamenti-trattamenti", {
+          appuntamentoId: createdAppuntamento.id,
+          trattamentoId: trattamentoId,
+        });
+      }
+
+      return createdAppuntamento;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/appuntamenti"] });
@@ -391,36 +412,129 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="clienteId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cliente</FormLabel>
-                  <Select
-                    onValueChange={(value) => field.onChange(parseInt(value))}
-                    value={field.value?.toString()}
-                  >
-                    <FormControl>
-                      <SelectTrigger data-testid="select-cliente">
-                        <SelectValue placeholder="Seleziona un cliente" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {clienti?.map((cliente) => (
-                        <SelectItem
-                          key={cliente.id}
-                          value={cliente.id.toString()}
-                        >
-                          {cliente.id} - {cliente.contattoId || "N/A"}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="clienteId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cliente *</FormLabel>
+                    <Select
+                      onValueChange={(value) => field.onChange(parseInt(value))}
+                      value={field.value?.toString()}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-cliente">
+                          <SelectValue placeholder="Seleziona un cliente" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {clienti?.map((cliente) => (
+                          <SelectItem
+                            key={cliente.id}
+                            value={cliente.id.toString()}
+                          >
+                            {cliente.nome} {cliente.cognome} - {cliente.telefono || "N/A"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="operatoreId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Operatrice</FormLabel>
+                    <Select
+                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                      value={field.value?.toString() || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-operatrice">
+                          <SelectValue placeholder="Seleziona operatrice" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {operatori?.map((operatore) => (
+                          <SelectItem
+                            key={operatore.id}
+                            value={operatore.id.toString()}
+                          >
+                            {operatore.nome} {operatore.cognome}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="cabina"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cabina</FormLabel>
+                    <Select
+                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                      value={field.value?.toString() || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-cabina">
+                          <SelectValue placeholder="Seleziona cabina" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="1">Cabina 1</SelectItem>
+                        <SelectItem value="2">Cabina 2</SelectItem>
+                        <SelectItem value="3">Cabina 3</SelectItem>
+                        <SelectItem value="4">Cabina 4</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="trattamentoId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Trattamento</FormLabel>
+                    <Select
+                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                      value={field.value?.toString() || undefined}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-trattamento">
+                          <SelectValue placeholder="Seleziona trattamento" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {trattamenti?.map((trattamento) => (
+                          <SelectItem
+                            key={trattamento.id}
+                            value={trattamento.id.toString()}
+                          >
+                            {trattamento.categoria} - {trattamento.tipo} (Step {trattamento.step})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <div className="grid grid-cols-2 gap-4">
               <FormField
