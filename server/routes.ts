@@ -340,7 +340,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/appuntamenti", isAuthenticated, async (req, res) => {
     try {
-      const validatedData = insertAppuntamentoSchema.parse(req.body);
+      const body = req.body;
+      if (body.dataOra && typeof body.dataOra === 'string') {
+        body.dataOra = new Date(body.dataOra);
+      }
+      const validatedData = insertAppuntamentoSchema.parse(body);
       const appuntamento = await storage.createAppuntamento(validatedData);
       res.status(201).json(appuntamento);
     } catch (error) {
