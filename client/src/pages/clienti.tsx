@@ -70,6 +70,7 @@ export default function ClientiPage() {
       telefono: "",
       noteContatto: "",
       campagna: "",
+      fototipo: undefined,
       keapId: undefined,
       recensioneInviata: false,
       paccoReferralRicevuto: false,
@@ -152,6 +153,7 @@ export default function ClientiPage() {
     form.setValue("telefono", cliente.telefono || "");
     form.setValue("noteContatto", cliente.noteContatto || "");
     form.setValue("campagna", cliente.campagna || "");
+    form.setValue("fototipo", cliente.fototipo || undefined);
     form.setValue("keapId", cliente.keapId || undefined);
     form.setValue("recensioneInviata", cliente.recensioneInviata || false);
     form.setValue("paccoReferralRicevuto", cliente.paccoReferralRicevuto || false);
@@ -310,6 +312,31 @@ export default function ClientiPage() {
                       <FormLabel>Campagna Marketing</FormLabel>
                       <FormControl>
                         <Input {...field} data-testid="input-campagna" placeholder="es. Facebook Ads Primavera 2025" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="fototipo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Fototipo (1-6)</FormLabel>
+                      <FormControl>
+                        <Input 
+                          {...field} 
+                          type="number" 
+                          min={1} 
+                          max={6}
+                          data-testid="input-fototipo" 
+                          placeholder="1-6"
+                          value={field.value ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value === "" ? undefined : parseInt(e.target.value);
+                            field.onChange(val);
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -497,6 +524,7 @@ export default function ClientiPage() {
                     <TableHead>Email</TableHead>
                     <TableHead>Telefono</TableHead>
                     <TableHead>Campagna</TableHead>
+                    <TableHead>Fototipo</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Azioni</TableHead>
                   </TableRow>
@@ -528,6 +556,13 @@ export default function ClientiPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm" data-testid={`text-campagna-${cliente.id}`}>
                         {cliente.campagna || "-"}
+                      </TableCell>
+                      <TableCell className="text-center" data-testid={`text-fototipo-${cliente.id}`}>
+                        {cliente.fototipo ? (
+                          <Badge variant="outline" className="text-xs">
+                            {cliente.fototipo}
+                          </Badge>
+                        ) : "-"}
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-1 flex-wrap">
@@ -672,6 +707,31 @@ export default function ClientiPage() {
                     <FormLabel>Campagna Marketing</FormLabel>
                     <FormControl>
                       <Input {...field} data-testid="input-edit-campagna" placeholder="es. Facebook Ads Primavera 2025" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="fototipo"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Fototipo (1-6)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        {...field} 
+                        type="number" 
+                        min={1} 
+                        max={6}
+                        data-testid="input-edit-fototipo" 
+                        placeholder="1-6"
+                        value={field.value ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value === "" ? undefined : parseInt(e.target.value);
+                          field.onChange(val);
+                        }}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

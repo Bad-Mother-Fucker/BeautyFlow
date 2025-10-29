@@ -299,6 +299,7 @@ export class DatabaseStorage implements IStorage {
     const [cliente] = await db.insert(clienti).values({
       contattoId: contattoId!,
       keapId: data.keapId,
+      fototipo: data.fototipo,
       recensioneInviata: data.recensioneInviata,
       paccoReferralRicevuto: data.paccoReferralRicevuto,
       referralId: data.referralId,
@@ -374,6 +375,7 @@ export class DatabaseStorage implements IStorage {
     // Update cliente
     const clienteData: Partial<InsertCliente> = {};
     if (data.keapId !== undefined) clienteData.keapId = data.keapId;
+    if (data.fototipo !== undefined) clienteData.fototipo = data.fototipo;
     if (data.recensioneInviata !== undefined) clienteData.recensioneInviata = data.recensioneInviata;
     if (data.paccoReferralRicevuto !== undefined) clienteData.paccoReferralRicevuto = data.paccoReferralRicevuto;
     if (data.referralId !== undefined) clienteData.referralId = data.referralId;

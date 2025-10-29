@@ -163,6 +163,14 @@ export default function ClienteDetailPage() {
             <p className="font-medium">{cliente.campagna || "—"}</p>
           </div>
           <div>
+            <p className="text-sm text-muted-foreground">Fototipo</p>
+            <div className="font-medium" data-testid="text-fototipo-detail">
+              {cliente.fototipo ? (
+                <Badge variant="outline">{cliente.fototipo}</Badge>
+              ) : "—"}
+            </div>
+          </div>
+          <div>
             <p className="text-sm text-muted-foreground">Recensione Inviata</p>
             <Badge variant={cliente.recensioneInviata ? "default" : "secondary"}>
               {cliente.recensioneInviata ? "Sì" : "No"}
