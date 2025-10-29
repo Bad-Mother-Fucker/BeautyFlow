@@ -15,6 +15,7 @@ import Dashboard from "@/pages/dashboard";
 import OpportunityLeadPage from "@/pages/opportunity-lead";
 import OpportunityCustomerPage from "@/pages/opportunity-customer";
 import ClientiPage from "@/pages/clienti";
+import ClienteDetailPage from "@/pages/cliente-detail";
 import AppuntamentiPage from "@/pages/appuntamenti";
 import ProdottiPage from "@/pages/prodotti";
 import TrattamentiPage from "@/pages/trattamenti";
@@ -41,6 +42,7 @@ function Router() {
           <Route path="/opportunity-lead" component={OpportunityLeadPage} />
           <Route path="/opportunity-customer" component={OpportunityCustomerPage} />
           <Route path="/clienti" component={ClientiPage} />
+          <Route path="/clienti/:id" component={ClienteDetailPage} />
           <Route path="/appuntamenti" component={AppuntamentiPage} />
           <Route path="/trattamenti" component={TrattamentiPage} />
           <Route path="/prodotti" component={ProdottiPage} />

@@ -310,6 +310,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/clienti/:id/details", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const details = await storage.getClienteDetails(id);
+      if (!details) {
+        return res.status(404).json({ message: "Cliente not found" });
+      }
+      res.json(details);
+    } catch (error) {
+      console.error("Error fetching cliente details:", error);
+      res.status(500).json({ message: "Failed to fetch cliente details" });
+    }
+  });
+
   // ============================================
   // Appuntamenti Routes
   // ============================================

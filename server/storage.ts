@@ -92,6 +92,7 @@ export interface IStorage {
   createCliente(data: InsertCliente & { nome?: string; cognome?: string; email?: string; telefono?: string; noteContatto?: string; campagna?: string }): Promise<Cliente>;
   getClienti(): Promise<Cliente[]>;
   getCliente(id: number): Promise<Cliente | undefined>;
+  getClienteDetails(id: number): Promise<any>;
   updateCliente(id: number, data: Partial<InsertCliente & { nome?: string; cognome?: string; email?: string; telefono?: string; noteContatto?: string; campagna?: string }>): Promise<Cliente>;
   deleteCliente(id: number): Promise<void>;
 
@@ -390,6 +391,120 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCliente(id: number): Promise<void> {
     await db.delete(clienti).where(eq(clienti.id, id));
+  }
+
+  async getClienteDetails(id: number): Promise<any> {
+    // Get cliente with contatto
+    const cliente = await this.getCliente(id);
+    if (!cliente) return null;
+
+    // Get appuntamenti with trattamenti
+    const appuntamentiData = await db
+      .select({
+        appuntamento: appuntamenti,
+        trattamento: trattamenti,
+      })
+      .from(appuntamenti)
+      .leftJoin(appuntamentiTrattamenti, eq(appuntamenti.id, appuntamentiTrattamenti.appuntamentoId))
+      .leftJoin(trattamenti, eq(appuntamentiTrattamenti.trattamentoId, trattamenti.id))
+      .where(eq(appuntamenti.clienteId, id))
+      .orderBy(desc(appuntamenti.dataOra));
+
+    // Group appuntamenti with their trattamenti
+    const appuntamentiMap = new Map();
+    appuntamentiData.forEach((row) => {
+      if (!appuntamentiMap.has(row.appuntamento.id)) {
+        appuntamentiMap.set(row.appuntamento.id, {
+          ...row.appuntamento,
+          trattamenti: [],
+        });
+      }
+      if (row.trattamento) {
+        appuntamentiMap.get(row.appuntamento.id).trattamenti.push(row.trattamento);
+      }
+    });
+    const appuntamentiList = Array.from(appuntamentiMap.values());
+
+    // Get acquisti with items (prodotti and trattamenti)
+    const acquistiData = await db
+      .select({
+        acquisto: acquisti,
+        item: purchaseItems,
+        prodotto: prodotti,
+        trattamento: trattamenti,
+      })
+      .from(acquisti)
+      .leftJoin(purchaseItems, eq(acquisti.id, purchaseItems.acquistoId))
+      .leftJoin(prodotti, eq(purchaseItems.prodottoId, prodotti.id))
+      .leftJoin(trattamenti, eq(purchaseItems.trattamentoId, trattamenti.id))
+      .where(eq(acquisti.clienteId, id))
+      .orderBy(desc(acquisti.data));
+
+    // Group acquisti with their items
+    const acquistiMap = new Map();
+    acquistiData.forEach((row) => {
+      if (!acquistiMap.has(row.acquisto.id)) {
+        acquistiMap.set(row.acquisto.id, {
+          ...row.acquisto,
+          items: [],
+        });
+      }
+      if (row.item) {
+        acquistiMap.get(row.acquisto.id).items.push({
+          ...row.item,
+          prodotto: row.prodotto,
+          trattamento: row.trattamento,
+        });
+      }
+    });
+    const acquistiList = Array.from(acquistiMap.values());
+
+    // Get referee (clients who have this cliente as referral)
+    const refereeList = await db
+      .select({
+        cliente: clienti,
+        contatto: contatti,
+      })
+      .from(clienti)
+      .leftJoin(contatti, eq(clienti.contattoId, contatti.id))
+      .where(eq(clienti.referralId, id));
+
+    const referees = refereeList.map((r) => ({
+      ...r.cliente,
+      nome: r.contatto?.nome,
+      cognome: r.contatto?.cognome,
+      email: r.contatto?.email,
+      telefono: r.contatto?.telefono,
+    }));
+
+    // Extract unique trattamenti from acquisti
+    const trattamentiEffettuati = new Map();
+    acquistiData.forEach((row) => {
+      if (row.trattamento && row.item) {
+        if (!trattamentiEffettuati.has(row.trattamento.id)) {
+          trattamentiEffettuati.set(row.trattamento.id, {
+            ...row.trattamento,
+            quantitaTotale: 0,
+            ultimaData: row.acquisto.data,
+          });
+        }
+        const existing = trattamentiEffettuati.get(row.trattamento.id);
+        existing.quantitaTotale += row.item.quantita || 0;
+        // Update latest date if newer
+        if (new Date(row.acquisto.data) > new Date(existing.ultimaData)) {
+          existing.ultimaData = row.acquisto.data;
+        }
+      }
+    });
+    const trattamentiList = Array.from(trattamentiEffettuati.values());
+
+    return {
+      cliente,
+      appuntamenti: appuntamentiList,
+      acquisti: acquistiList,
+      referee: referees,
+      trattamenti: trattamentiList,
+    };
   }
 
   // ============================================
