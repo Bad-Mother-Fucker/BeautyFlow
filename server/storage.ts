@@ -114,6 +114,7 @@ export interface IStorage {
   createAppuntamento(data: InsertAppuntamento): Promise<Appuntamento>;
   getAppuntamenti(date?: Date): Promise<Appuntamento[]>;
   getAppuntamento(id: number): Promise<Appuntamento | undefined>;
+  getAppuntamentoDetails(id: number): Promise<any | undefined>;
   updateAppuntamento(id: number, data: Partial<InsertAppuntamento>): Promise<Appuntamento>;
   deleteAppuntamento(id: number): Promise<void>;
 
@@ -658,6 +659,36 @@ export class DatabaseStorage implements IStorage {
   async getAppuntamento(id: number): Promise<Appuntamento | undefined> {
     const [appuntamento] = await db.select().from(appuntamenti).where(eq(appuntamenti.id, id));
     return appuntamento;
+  }
+
+  async getAppuntamentoDetails(id: number): Promise<any | undefined> {
+    // Get appuntamento with cliente and contatto
+    const [appuntamento] = await db
+      .select()
+      .from(appuntamenti)
+      .leftJoin(clienti, eq(appuntamenti.clienteId, clienti.id))
+      .leftJoin(contatti, eq(clienti.contattoId, contatti.id))
+      .where(eq(appuntamenti.id, id));
+
+    if (!appuntamento) return undefined;
+
+    // Get trattamenti with operatori for this appuntamento
+    const trattamentiData = await db
+      .select()
+      .from(appuntamentiTrattamenti)
+      .leftJoin(trattamenti, eq(appuntamentiTrattamenti.trattamentoId, trattamenti.id))
+      .leftJoin(operatori, eq(trattamenti.operatoreId, operatori.id))
+      .where(eq(appuntamentiTrattamenti.appuntamentoId, id));
+
+    return {
+      appuntamento: appuntamento.appuntamenti,
+      cliente: appuntamento.clienti,
+      contatto: appuntamento.contatti,
+      trattamenti: trattamentiData.map(t => ({
+        ...t.trattamenti,
+        operatore: t.operatori,
+      })),
+    };
   }
 
   async updateAppuntamento(id: number, data: Partial<InsertAppuntamento>): Promise<Appuntamento> {

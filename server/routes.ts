@@ -351,6 +351,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/appuntamenti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertAppuntamentoSchema.partial().parse(req.body);
+      const appuntamento = await storage.updateAppuntamento(id, validatedData);
+      res.json(appuntamento);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update appuntamento" });
+    }
+  });
+
+  app.delete("/api/appuntamenti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteAppuntamento(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete appuntamento" });
+    }
+  });
+
+  app.get("/api/appuntamenti/:id/details", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const details = await storage.getAppuntamentoDetails(id);
+      if (!details) {
+        return res.status(404).json({ message: "Appuntamento not found" });
+      }
+      res.json(details);
+    } catch (error) {
+      console.error("Error fetching appuntamento details:", error);
+      res.status(500).json({ message: "Failed to fetch appuntamento details" });
+    }
+  });
+
   // ============================================
   // Trattamenti Routes
   // ============================================

@@ -59,6 +59,11 @@ export const tipoProdottoEnum = pgEnum('tipo_prodotto', ['retail', 'cabina', 'al
 export const statoOrdineEnum = pgEnum('stato_ordine', ['in_corso', 'ricevuto', 'annullato']);
 export const categoriaTagEnum = pgEnum('categoria_tag', ['cliente', 'prodotto', 'trattamento']);
 
+// Enums for Trattamento
+export const categoriaTrattamentoEnum = pgEnum('categoria_trattamento', ['Proskin', 'Fusion']);
+export const tipoTrattamentoEnum = pgEnum('tipo_trattamento', ['Laser', 'Luce Pulsata', 'ProskinPro', 'Proskin Basic', 'ProSkin Complete']);
+export const statoTrattamentoEnum = pgEnum('stato_trattamento', ['ok', 'rinviato', 'annullato']);
+
 // ============================================
 // CORE ENTITIES
 // ============================================
@@ -92,6 +97,7 @@ export const clienti = pgTable("clienti", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   contattoId: integer("contatto_id").references(() => contatti.id).notNull(),
   keapId: integer("keap_id"), // External CRM ID
+  fototipo: integer("fototipo"), // Phototype (1-6)
   recensioneInviata: boolean("recensione_inviata").default(false),
   paccoReferralRicevuto: boolean("pacco_referral_ricevuto").default(false),
   referralId: integer("referral_id").references(() => clienti.id), // Self-reference for referral program
@@ -99,11 +105,18 @@ export const clienti = pgTable("clienti", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Trattamenti (Services/Treatments)
+// Trattamenti (Treatment Sessions with technical parameters)
 export const trattamenti = pgTable("trattamenti", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  nome: varchar("nome", { length: 255 }).notNull(),
+  categoria: categoriaTrattamentoEnum("categoria").notNull(), // Proskin or Fusion
+  zona: varchar("zona", { length: 255 }), // Required only for Fusion
+  tipo: tipoTrattamentoEnum("tipo").notNull(), // Treatment type
+  step: integer("step").notNull(), // Treatment step/session number
+  operatoreId: integer("operatore_id").references(() => operatori.id).notNull(), // Operator performing treatment
+  joule: integer("joule").notNull(), // Energy level
+  impulsi: integer("impulsi").notNull(), // Number of pulses
   prezzo: decimal("prezzo", { precision: 10, scale: 2 }).notNull(),
+  stato: statoTrattamentoEnum("stato").notNull().default('ok'), // ok/rinviato/annullato
   note: text("note"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
