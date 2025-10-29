@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { StatusBadge } from "@/components/status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { TableSkeleton } from "@/components/loading-skeleton";
-import { TrendingUp, Plus, Edit2, Eye, Trash2 } from "lucide-react";
+import { TrendingUp, Plus, Edit2, Eye, Trash2, ArrowUpDown } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,6 +31,8 @@ export default function OpportunityCustomerPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statoFilter, setStatoFilter] = useState<string>("all");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [sortField, setSortField] = useState<"id" | "clienteId" | "data">("data");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -146,10 +148,32 @@ export default function OpportunityCustomerPage() {
     );
   };
 
-  const filteredOpportunities = opportunities?.filter((opp) => {
-    const matchesStato = statoFilter === "all" || opp.stato === statoFilter;
-    return matchesStato;
-  });
+  const handleSort = (field: "id" | "clienteId" | "data") => {
+    if (sortField === field) {
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    } else {
+      setSortField(field);
+      setSortOrder("asc");
+    }
+  };
+
+  const filteredOpportunities = opportunities
+    ?.filter((opp) => {
+      const matchesStato = statoFilter === "all" || opp.stato === statoFilter;
+      const matchesSearch = !searchQuery || 
+        opp.proposta?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        opp.id.toString().includes(searchQuery) ||
+        opp.clienteId.toString().includes(searchQuery) ||
+        opp.noteEsito?.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesStato && matchesSearch;
+    })
+    .sort((a, b) => {
+      const multiplier = sortOrder === "asc" ? 1 : -1;
+      if (sortField === "data") {
+        return multiplier * (new Date(a.data).getTime() - new Date(b.data).getTime());
+      }
+      return multiplier * (a[sortField] - b[sortField]);
+    });
 
   if (authLoading || isLoading) {
     return <div className="p-8"><TableSkeleton rows={8} /></div>;
@@ -415,6 +439,13 @@ export default function OpportunityCustomerPage() {
       <Card>
         <CardContent className="p-4">
           <div className="flex flex-col md:flex-row gap-4">
+            <Input
+              placeholder="Cerca per ID, Cliente, Proposta, Note..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full md:flex-1"
+              data-testid="input-search"
+            />
             <Select value={statoFilter} onValueChange={setStatoFilter}>
               <SelectTrigger className="w-full md:w-48" data-testid="select-stato-filter">
                 <SelectValue placeholder="Filtra per stato" />
@@ -441,9 +472,30 @@ export default function OpportunityCustomerPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50">
-                    <TableHead className="font-heading">ID</TableHead>
-                    <TableHead className="font-heading">Cliente ID</TableHead>
-                    <TableHead className="font-heading">Data</TableHead>
+                    <TableHead className="w-[50px]">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.length === filteredOpportunities?.length && filteredOpportunities.length > 0}
+                        onChange={toggleSelectAll}
+                        className="cursor-pointer"
+                        data-testid="checkbox-select-all"
+                      />
+                    </TableHead>
+                    <TableHead className="font-heading">
+                      <Button variant="ghost" size="sm" onClick={() => handleSort("id")} className="h-8 px-2" data-testid="sort-id">
+                        ID <ArrowUpDown className="ml-2 h-4 w-4" />
+                      </Button>
+                    </TableHead>
+                    <TableHead className="font-heading">
+                      <Button variant="ghost" size="sm" onClick={() => handleSort("clienteId")} className="h-8 px-2" data-testid="sort-cliente">
+                        Cliente ID <ArrowUpDown className="ml-2 h-4 w-4" />
+                      </Button>
+                    </TableHead>
+                    <TableHead className="font-heading">
+                      <Button variant="ghost" size="sm" onClick={() => handleSort("data")} className="h-8 px-2" data-testid="sort-data">
+                        Data <ArrowUpDown className="ml-2 h-4 w-4" />
+                      </Button>
+                    </TableHead>
                     <TableHead className="font-heading">Proposta</TableHead>
                     <TableHead className="font-heading">Stato</TableHead>
                     <TableHead className="font-heading text-right">Azioni</TableHead>
@@ -452,6 +504,15 @@ export default function OpportunityCustomerPage() {
                 <TableBody>
                   {filteredOpportunities.map((opp) => (
                     <TableRow key={opp.id} className="hover:bg-muted/30" data-testid={`row-opportunity-${opp.id}`}>
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(opp.id)}
+                          onChange={() => toggleSelect(opp.id)}
+                          className="cursor-pointer"
+                          data-testid={`checkbox-select-${opp.id}`}
+                        />
+                      </TableCell>
                       <TableCell className="font-mono text-sm text-muted-foreground">#{opp.id}</TableCell>
                       <TableCell className="font-medium">Cliente #{opp.clienteId}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">

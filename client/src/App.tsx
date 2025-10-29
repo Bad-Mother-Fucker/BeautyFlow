@@ -59,7 +59,8 @@ function Router() {
   );
 }
 
-export default function App() {
+// AppContent: component that uses authentication hooks (must be inside QueryClientProvider)
+function AppContent() {
   const { isAuthenticated, isLoading } = useAuth();
 
   // Sidebar width configuration following design_guidelines.md
@@ -69,36 +70,45 @@ export default function App() {
   };
 
   return (
+    <>
+      {!isLoading && isAuthenticated ? (
+        <SidebarProvider style={sidebarStyle as React.CSSProperties}>
+          <div className="flex h-screen w-full">
+            <AppSidebar />
+            <div className="flex flex-col flex-1">
+              <header className="flex items-center justify-between p-4 border-b border-border bg-background">
+                <SidebarTrigger data-testid="button-sidebar-toggle" />
+                <div className="flex items-center gap-3">
+                  <ThemeToggle />
+                  <a
+                    href="/api/logout"
+                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                    data-testid="link-logout"
+                  >
+                    Esci
+                  </a>
+                </div>
+              </header>
+              <main className="flex-1 overflow-auto bg-background">
+                <Router />
+              </main>
+            </div>
+          </div>
+        </SidebarProvider>
+      ) : (
+        <Router />
+      )}
+      <Toaster />
+    </>
+  );
+}
+
+// Main App component - provides global context
+export default function App() {
+  return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        {!isLoading && isAuthenticated ? (
-          <SidebarProvider style={sidebarStyle as React.CSSProperties}>
-            <div className="flex h-screen w-full">
-              <AppSidebar />
-              <div className="flex flex-col flex-1">
-                <header className="flex items-center justify-between p-4 border-b border-border bg-background">
-                  <SidebarTrigger data-testid="button-sidebar-toggle" />
-                  <div className="flex items-center gap-3">
-                    <ThemeToggle />
-                    <a
-                      href="/api/logout"
-                      className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                      data-testid="link-logout"
-                    >
-                      Esci
-                    </a>
-                  </div>
-                </header>
-                <main className="flex-1 overflow-auto bg-background">
-                  <Router />
-                </main>
-              </div>
-            </div>
-          </SidebarProvider>
-        ) : (
-          <Router />
-        )}
-        <Toaster />
+        <AppContent />
       </TooltipProvider>
     </QueryClientProvider>
   );
