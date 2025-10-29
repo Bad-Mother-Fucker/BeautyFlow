@@ -256,14 +256,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/clienti", isAuthenticated, async (req, res) => {
     try {
-      const validatedData = insertClienteSchema.parse(req.body);
+      const schema = insertClienteSchema.extend({
+        nome: z.string().optional(),
+        cognome: z.string().optional(),
+        email: z.string().optional(),
+        telefono: z.string().optional(),
+        noteContatto: z.string().optional(),
+        campagna: z.string().optional(),
+      });
+      const validatedData = schema.parse(req.body);
       const cliente = await storage.createCliente(validatedData);
       res.status(201).json(cliente);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
+      console.error("Error creating cliente:", error);
       res.status(500).json({ message: "Failed to create cliente" });
+    }
+  });
+
+  app.put("/api/clienti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const schema = insertClienteSchema.extend({
+        nome: z.string().optional(),
+        cognome: z.string().optional(),
+        email: z.string().optional(),
+        telefono: z.string().optional(),
+        noteContatto: z.string().optional(),
+        campagna: z.string().optional(),
+      }).partial();
+      const validatedData = schema.parse(req.body);
+      const cliente = await storage.updateCliente(id, validatedData);
+      res.json(cliente);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error updating cliente:", error);
+      res.status(500).json({ message: "Failed to update cliente" });
+    }
+  });
+
+  app.delete("/api/clienti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCliente(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting cliente:", error);
+      res.status(500).json({ message: "Failed to delete cliente" });
     }
   });
 

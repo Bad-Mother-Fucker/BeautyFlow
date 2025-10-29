@@ -89,10 +89,10 @@ export interface IStorage {
   deleteContatto(id: number): Promise<void>;
 
   // Clienti
-  createCliente(data: InsertCliente): Promise<Cliente>;
+  createCliente(data: InsertCliente & { nome?: string; cognome?: string; email?: string; telefono?: string; noteContatto?: string; campagna?: string }): Promise<Cliente>;
   getClienti(): Promise<Cliente[]>;
   getCliente(id: number): Promise<Cliente | undefined>;
-  updateCliente(id: number, data: Partial<InsertCliente>): Promise<Cliente>;
+  updateCliente(id: number, data: Partial<InsertCliente & { nome?: string; cognome?: string; email?: string; telefono?: string; noteContatto?: string; campagna?: string }>): Promise<Cliente>;
   deleteCliente(id: number): Promise<void>;
 
   // Opportunity Lead
@@ -275,27 +275,117 @@ export class DatabaseStorage implements IStorage {
   // Clienti
   // ============================================
 
-  async createCliente(data: InsertCliente): Promise<Cliente> {
-    const [cliente] = await db.insert(clienti).values(data).returning();
-    return cliente;
+  async createCliente(data: InsertCliente & { nome?: string; cognome?: string; email?: string; telefono?: string; noteContatto?: string; campagna?: string }): Promise<Cliente> {
+    // Extract contatto data if provided
+    const contattoData: InsertContatto | undefined = data.nome ? {
+      nome: data.nome,
+      cognome: data.cognome || "",
+      email: data.email,
+      telefono: data.telefono,
+      note: data.noteContatto,
+      campagna: data.campagna,
+    } : undefined;
+
+    // Create or get contatto ID
+    let contattoId = data.contattoId;
+    if (contattoData) {
+      const contatto = await this.createContatto(contattoData);
+      contattoId = contatto.id;
+    }
+
+    // Create cliente
+    const [cliente] = await db.insert(clienti).values({
+      contattoId: contattoId!,
+      keapId: data.keapId,
+      recensioneInviata: data.recensioneInviata,
+      paccoReferralRicevuto: data.paccoReferralRicevuto,
+      referralId: data.referralId,
+    }).returning();
+    
+    // Return cliente with contatto data
+    const fullCliente = await this.getCliente(cliente.id);
+    return fullCliente!;
   }
 
   async getClienti(): Promise<Cliente[]> {
-    return await db.select().from(clienti).orderBy(desc(clienti.id));
+    const results = await db
+      .select({
+        cliente: clienti,
+        contatto: contatti,
+      })
+      .from(clienti)
+      .leftJoin(contatti, eq(clienti.contattoId, contatti.id))
+      .orderBy(desc(clienti.id));
+
+    return results.map((r) => ({
+      ...r.cliente,
+      nome: r.contatto?.nome,
+      cognome: r.contatto?.cognome,
+      email: r.contatto?.email,
+      telefono: r.contatto?.telefono,
+      noteContatto: r.contatto?.note,
+      campagna: r.contatto?.campagna,
+    })) as any[];
   }
 
   async getCliente(id: number): Promise<Cliente | undefined> {
-    const [cliente] = await db.select().from(clienti).where(eq(clienti.id, id));
-    return cliente;
+    const [result] = await db
+      .select({
+        cliente: clienti,
+        contatto: contatti,
+      })
+      .from(clienti)
+      .leftJoin(contatti, eq(clienti.contattoId, contatti.id))
+      .where(eq(clienti.id, id));
+
+    if (!result) return undefined;
+
+    return {
+      ...result.cliente,
+      nome: result.contatto?.nome,
+      cognome: result.contatto?.cognome,
+      email: result.contatto?.email,
+      telefono: result.contatto?.telefono,
+      noteContatto: result.contatto?.note,
+      campagna: result.contatto?.campagna,
+    } as any;
   }
 
-  async updateCliente(id: number, data: Partial<InsertCliente>): Promise<Cliente> {
-    const [cliente] = await db
-      .update(clienti)
-      .set({ ...data, updatedAt: new Date() })
-      .where(eq(clienti.id, id))
-      .returning();
-    return cliente;
+  async updateCliente(id: number, data: Partial<InsertCliente & { nome?: string; cognome?: string; email?: string; telefono?: string; noteContatto?: string; campagna?: string }>): Promise<Cliente> {
+    // Get existing cliente to find contatto ID
+    const existing = await db.select().from(clienti).where(eq(clienti.id, id));
+    if (!existing[0]) throw new Error("Cliente not found");
+
+    // Update contatto if contact data is provided
+    if (data.nome || data.cognome || data.email || data.telefono || data.noteContatto || data.campagna) {
+      const contattoData: Partial<InsertContatto> = {};
+      if (data.nome !== undefined) contattoData.nome = data.nome;
+      if (data.cognome !== undefined) contattoData.cognome = data.cognome;
+      if (data.email !== undefined) contattoData.email = data.email;
+      if (data.telefono !== undefined) contattoData.telefono = data.telefono;
+      if (data.noteContatto !== undefined) contattoData.note = data.noteContatto;
+      if (data.campagna !== undefined) contattoData.campagna = data.campagna;
+
+      await this.updateContatto(existing[0].contattoId, contattoData);
+    }
+
+    // Update cliente
+    const clienteData: Partial<InsertCliente> = {};
+    if (data.keapId !== undefined) clienteData.keapId = data.keapId;
+    if (data.recensioneInviata !== undefined) clienteData.recensioneInviata = data.recensioneInviata;
+    if (data.paccoReferralRicevuto !== undefined) clienteData.paccoReferralRicevuto = data.paccoReferralRicevuto;
+    if (data.referralId !== undefined) clienteData.referralId = data.referralId;
+
+    if (Object.keys(clienteData).length > 0) {
+      await db
+        .update(clienti)
+        .set({ ...clienteData, updatedAt: new Date() })
+        .where(eq(clienti.id, id));
+    }
+
+    // Return updated cliente with contatto data
+    const updated = await this.getCliente(id);
+    return updated!;
   }
 
   async deleteCliente(id: number): Promise<void> {
