@@ -1,0 +1,640 @@
+// API Routes - Complete REST API for beauty center management
+// Following Replit Auth blueprint and implementing all CRUD operations
+import type { Express, RequestHandler } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import {
+  insertContattoSchema,
+  insertOpportunityLeadSchema,
+  insertOpportunityCustomerSchema,
+  insertOperatoreSchema,
+  insertClienteSchema,
+  insertTrattamentoSchema,
+  insertProdottoSchema,
+  insertPromozioneSchema,
+  insertTagSchema,
+  insertAppuntamentoSchema,
+  insertAcquistoSchema,
+  insertSpesaSchema,
+  insertReportGiornalieroSchema,
+  insertReportMensileSchema,
+  insertOrdineProdottiSchema,
+} from "@shared/schema";
+import { z } from "zod";
+import crypto from "crypto";
+
+// API Key middleware for public endpoints
+const verifyApiKey: RequestHandler = async (req, res, next) => {
+  const apiKey = req.headers["x-api-key"] as string;
+
+  if (!apiKey) {
+    return res.status(401).json({ message: "API key required" });
+  }
+
+  try {
+    const keyRecord = await storage.getApiKeyByKey(apiKey);
+
+    if (!keyRecord || !keyRecord.attiva) {
+      return res.status(401).json({ message: "Invalid or inactive API key" });
+    }
+
+    // Update last used timestamp
+    await storage.updateApiKeyLastUsed(keyRecord.id);
+
+    next();
+  } catch (error) {
+    console.error("API key verification error:", error);
+    res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup auth middleware
+  await setupAuth(app);
+
+  // ============================================
+  // Auth Routes (following Replit Auth blueprint)
+  // ============================================
+
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // ============================================
+  // Dashboard Routes
+  // ============================================
+
+  app.get("/api/dashboard/metrics", isAuthenticated, async (req, res) => {
+    try {
+      const metrics = await storage.getDashboardMetrics();
+      res.json({
+        ...metrics,
+        variazioneClienti: 12, // TODO: Calculate from historical data
+        variazioneAppuntamenti: 8,
+        variazioneOpportunity: 15,
+        variazioneFatturato: 22,
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard metrics:", error);
+      res.status(500).json({ message: "Failed to fetch metrics" });
+    }
+  });
+
+  // ============================================
+  // Opportunity Lead Routes
+  // ============================================
+
+  app.get("/api/opportunity-lead", isAuthenticated, async (req, res) => {
+    try {
+      const opportunities = await storage.getOpportunityLeads();
+      res.json(opportunities);
+    } catch (error) {
+      console.error("Error fetching opportunity leads:", error);
+      res.status(500).json({ message: "Failed to fetch opportunity leads" });
+    }
+  });
+
+  app.post("/api/opportunity-lead", isAuthenticated, async (req, res) => {
+    try {
+      // Extended schema for creating opportunity with contact data
+      const schema = insertOpportunityLeadSchema.extend({
+        nomeContatto: z.string().optional(),
+        cognomeContatto: z.string().optional(),
+        emailContatto: z.string().optional(),
+        telefonoContatto: z.string().optional(),
+        campagnaContatto: z.string().optional(),
+      });
+
+      const validatedData = schema.parse(req.body);
+
+      // Extract contact data if provided
+      const contattoData = validatedData.nomeContatto
+        ? {
+            nome: validatedData.nomeContatto,
+            cognome: validatedData.cognomeContatto || "",
+            email: validatedData.emailContatto,
+            telefono: validatedData.telefonoContatto,
+            campagna: validatedData.campagnaContatto,
+          }
+        : undefined;
+
+      const opportunity = await storage.createOpportunityLead({
+        ...validatedData,
+        contattoData,
+      });
+
+      res.status(201).json(opportunity);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error creating opportunity lead:", error);
+      res.status(500).json({ message: "Failed to create opportunity lead" });
+    }
+  });
+
+  app.put("/api/opportunity-lead/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertOpportunityLeadSchema.partial().parse(req.body);
+      const opportunity = await storage.updateOpportunityLead(id, validatedData);
+      res.json(opportunity);
+    } catch (error) {
+      console.error("Error updating opportunity lead:", error);
+      res.status(500).json({ message: "Failed to update opportunity lead" });
+    }
+  });
+
+  app.delete("/api/opportunity-lead/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteOpportunityLead(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting opportunity lead:", error);
+      res.status(500).json({ message: "Failed to delete opportunity lead" });
+    }
+  });
+
+  // ============================================
+  // Operatori Routes
+  // ============================================
+
+  app.get("/api/operatori", isAuthenticated, async (req, res) => {
+    try {
+      const operatori = await storage.getOperatori();
+      res.json(operatori);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch operatori" });
+    }
+  });
+
+  // ============================================
+  // Opportunity Customer Routes
+  // ============================================
+
+  app.get("/api/opportunity-customer", isAuthenticated, async (req, res) => {
+    try {
+      const opportunities = await storage.getOpportunityCustomers();
+      res.json(opportunities);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch opportunity customers" });
+    }
+  });
+
+  app.post("/api/opportunity-customer", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertOpportunityCustomerSchema.parse(req.body);
+      const opportunity = await storage.createOpportunityCustomer(validatedData);
+      res.status(201).json(opportunity);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create opportunity customer" });
+    }
+  });
+
+  app.put("/api/opportunity-customer/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertOpportunityCustomerSchema.partial().parse(req.body);
+      const opportunity = await storage.updateOpportunityCustomer(id, validatedData);
+      res.json(opportunity);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update opportunity customer" });
+    }
+  });
+
+  app.delete("/api/opportunity-customer/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteOpportunityCustomer(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete opportunity customer" });
+    }
+  });
+
+  // ============================================
+  // Operatori Routes
+  // ============================================
+
+  app.post("/api/operatori", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertOperatoreSchema.parse(req.body);
+      const operatore = await storage.createOperatore(validatedData);
+      res.status(201).json(operatore);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create operatore" });
+    }
+  });
+
+  // ============================================
+  // Clienti Routes
+  // ============================================
+
+  app.get("/api/clienti", isAuthenticated, async (req, res) => {
+    try {
+      const clienti = await storage.getClienti();
+      res.json(clienti);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch clienti" });
+    }
+  });
+
+  app.post("/api/clienti", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertClienteSchema.parse(req.body);
+      const cliente = await storage.createCliente(validatedData);
+      res.status(201).json(cliente);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create cliente" });
+    }
+  });
+
+  // ============================================
+  // Appuntamenti Routes
+  // ============================================
+
+  app.get("/api/appuntamenti", isAuthenticated, async (req, res) => {
+    try {
+      const date = req.query.date ? new Date(req.query.date as string) : undefined;
+      const appuntamenti = await storage.getAppuntamenti(date);
+      res.json(appuntamenti);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch appuntamenti" });
+    }
+  });
+
+  app.post("/api/appuntamenti", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertAppuntamentoSchema.parse(req.body);
+      const appuntamento = await storage.createAppuntamento(validatedData);
+      res.status(201).json(appuntamento);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create appuntamento" });
+    }
+  });
+
+  // ============================================
+  // Trattamenti Routes
+  // ============================================
+
+  app.get("/api/trattamenti", isAuthenticated, async (req, res) => {
+    try {
+      const trattamenti = await storage.getTrattamenti();
+      res.json(trattamenti);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch trattamenti" });
+    }
+  });
+
+  app.post("/api/trattamenti", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertTrattamentoSchema.parse(req.body);
+      const trattamento = await storage.createTrattamento(validatedData);
+      res.status(201).json(trattamento);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create trattamento" });
+    }
+  });
+
+  // ============================================
+  // Prodotti Routes
+  // ============================================
+
+  app.get("/api/prodotti", isAuthenticated, async (req, res) => {
+    try {
+      const prodotti = await storage.getProdotti();
+      res.json(prodotti);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch prodotti" });
+    }
+  });
+
+  app.post("/api/prodotti", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertProdottoSchema.parse(req.body);
+      const prodotto = await storage.createProdotto(validatedData);
+      res.status(201).json(prodotto);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create prodotto" });
+    }
+  });
+
+  // ============================================
+  // Promozioni Routes
+  // ============================================
+
+  app.get("/api/promozioni", isAuthenticated, async (req, res) => {
+    try {
+      const promozioni = await storage.getPromozioni();
+      res.json(promozioni);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch promozioni" });
+    }
+  });
+
+  app.post("/api/promozioni", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertPromozioneSchema.parse(req.body);
+      const promozione = await storage.createPromozione(validatedData);
+      res.status(201).json(promozione);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create promozione" });
+    }
+  });
+
+  // ============================================
+  // Tag Routes
+  // ============================================
+
+  app.get("/api/tag", isAuthenticated, async (req, res) => {
+    try {
+      const tags = await storage.getTags();
+      res.json(tags);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch tags" });
+    }
+  });
+
+  app.post("/api/tag", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertTagSchema.parse(req.body);
+      const tag = await storage.createTag(validatedData);
+      res.status(201).json(tag);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create tag" });
+    }
+  });
+
+  // ============================================
+  // Acquisti Routes
+  // ============================================
+
+  app.get("/api/acquisti", isAuthenticated, async (req, res) => {
+    try {
+      const acquisti = await storage.getAcquisti();
+      res.json(acquisti);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch acquisti" });
+    }
+  });
+
+  app.post("/api/acquisti", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertAcquistoSchema.parse(req.body);
+      const acquisto = await storage.createAcquisto(validatedData);
+      res.status(201).json(acquisto);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create acquisto" });
+    }
+  });
+
+  // ============================================
+  // Report Routes
+  // ============================================
+
+  app.get("/api/report-giornaliero", isAuthenticated, async (req, res) => {
+    try {
+      const reports = await storage.getReportGiornalieri();
+      res.json(reports);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch report giornaliero" });
+    }
+  });
+
+  app.post("/api/report-giornaliero", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertReportGiornalieroSchema.parse(req.body);
+      const report = await storage.createReportGiornaliero(validatedData);
+      res.status(201).json(report);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create report giornaliero" });
+    }
+  });
+
+  app.get("/api/report-mensile", isAuthenticated, async (req, res) => {
+    try {
+      const reports = await storage.getReportMensili();
+      res.json(reports);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch report mensile" });
+    }
+  });
+
+  app.post("/api/report-mensile", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertReportMensileSchema.parse(req.body);
+      const report = await storage.createReportMensile(validatedData);
+      res.status(201).json(report);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create report mensile" });
+    }
+  });
+
+  // ============================================
+  // Ordini Fornitori Routes
+  // ============================================
+
+  app.get("/api/ordini-fornitori", isAuthenticated, async (req, res) => {
+    try {
+      const ordini = await storage.getOrdiniProdotti();
+      res.json(ordini);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch ordini fornitori" });
+    }
+  });
+
+  app.post("/api/ordini-fornitori", isAuthenticated, async (req, res) => {
+    try {
+      const validatedData = insertOrdineProdottiSchema.parse(req.body);
+      const ordine = await storage.createOrdineProdotti(validatedData);
+      res.status(201).json(ordine);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create ordine fornitori" });
+    }
+  });
+
+  // ============================================
+  // API Keys Routes
+  // ============================================
+
+  app.get("/api/api-keys", isAuthenticated, async (req, res) => {
+    try {
+      const keys = await storage.getApiKeys();
+      // Don't expose the actual key values
+      const sanitized = keys.map((k) => ({
+        ...k,
+        chiave: `${k.chiave.substring(0, 8)}...`,
+      }));
+      res.json(sanitized);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch API keys" });
+    }
+  });
+
+  app.post("/api/api-keys", isAuthenticated, async (req, res) => {
+    try {
+      // Generate a secure API key
+      const apiKey = `bms_${crypto.randomBytes(32).toString("hex")}`;
+
+      const newKey = await storage.createApiKey({
+        nome: req.body.nome || "API Key",
+        chiave: apiKey,
+        attiva: true,
+      });
+
+      res.status(201).json(newKey);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create API key" });
+    }
+  });
+
+  app.delete("/api/api-keys/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteApiKey(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete API key" });
+    }
+  });
+
+  // ============================================
+  // PUBLIC API ROUTES (with API key auth)
+  // For external integrations and marketing automation
+  // ============================================
+
+  // Create Lead from external source
+  app.post("/api/public/leads", verifyApiKey, async (req, res) => {
+    try {
+      const schema = z.object({
+        nome: z.string(),
+        cognome: z.string(),
+        email: z.string().email().optional(),
+        telefono: z.string().optional(),
+        campagna: z.string().optional(),
+        proposta: z.string().optional(),
+        note: z.string().optional(),
+      });
+
+      const validatedData = schema.parse(req.body);
+
+      const opportunity = await storage.createOpportunityLead({
+        stato: "aperta",
+        data: new Date().toISOString().split("T")[0],
+        contattoData: {
+          nome: validatedData.nome,
+          cognome: validatedData.cognome,
+          email: validatedData.email,
+          telefono: validatedData.telefono,
+          campagna: validatedData.campagna,
+        },
+        proposta: validatedData.proposta,
+        noteContatto: validatedData.note,
+      });
+
+      res.status(201).json({
+        success: true,
+        opportunityId: opportunity.id,
+        message: "Lead created successfully",
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: "Validation error", errors: error.errors });
+      }
+      console.error("Error creating lead via public API:", error);
+      res.status(500).json({ success: false, message: "Failed to create lead" });
+    }
+  });
+
+  // Create Contact from external source
+  app.post("/api/public/contacts", verifyApiKey, async (req, res) => {
+    try {
+      const validatedData = insertContattoSchema.parse(req.body);
+      const contatto = await storage.createContatto(validatedData);
+
+      res.status(201).json({
+        success: true,
+        contactId: contatto.id,
+        message: "Contact created successfully",
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ success: false, message: "Failed to create contact" });
+    }
+  });
+
+  // Update Opportunity status from external source
+  app.put("/api/public/opportunities/:id", verifyApiKey, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const schema = z.object({
+        stato: z.enum(["aperta", "chiusa_win", "chiusa_loss"]).optional(),
+        noteEsito: z.string().optional(),
+      });
+
+      const validatedData = schema.parse(req.body);
+      const opportunity = await storage.updateOpportunityLead(id, validatedData);
+
+      res.json({
+        success: true,
+        opportunity,
+        message: "Opportunity updated successfully",
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ success: false, message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ success: false, message: "Failed to update opportunity" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

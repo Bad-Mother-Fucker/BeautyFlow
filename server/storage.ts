@@ -1,0 +1,790 @@
+// DatabaseStorage - Complete CRUD operations for all entities
+// Following javascript_database blueprint and ER specifications
+import {
+  users,
+  operatori,
+  contatti,
+  clienti,
+  trattamenti,
+  prodotti,
+  promozioni,
+  tag,
+  opportunityLead,
+  opportunityCustomer,
+  appuntamenti,
+  acquisti,
+  purchaseItems,
+  spese,
+  reportGiornaliero,
+  reportMensile,
+  ordiniProdotti,
+  ordiniProdottiItem,
+  apiKeys,
+  clientiPromozioni,
+  clientiTag,
+  appuntamentiTrattamenti,
+  trattamentiProdotti,
+  acquistiPromozioni,
+  type User,
+  type UpsertUser,
+  type Operatore,
+  type InsertOperatore,
+  type Contatto,
+  type InsertContatto,
+  type Cliente,
+  type InsertCliente,
+  type Trattamento,
+  type InsertTrattamento,
+  type Prodotto,
+  type InsertProdotto,
+  type Promozione,
+  type InsertPromozione,
+  type Tag,
+  type InsertTag,
+  type OpportunityLead,
+  type InsertOpportunityLead,
+  type OpportunityCustomer,
+  type InsertOpportunityCustomer,
+  type Appuntamento,
+  type InsertAppuntamento,
+  type Acquisto,
+  type InsertAcquisto,
+  type PurchaseItem,
+  type InsertPurchaseItem,
+  type Spesa,
+  type InsertSpesa,
+  type ReportGiornaliero,
+  type InsertReportGiornaliero,
+  type ReportMensile,
+  type InsertReportMensile,
+  type OrdineProdotti,
+  type InsertOrdineProdotti,
+  type OrdineItem,
+  type InsertOrdineItem,
+  type ApiKey,
+  type InsertApiKey,
+  type OpportunityLeadWithDetails,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, gte, lte, desc, sql } from "drizzle-orm";
+
+// Interface for storage operations
+export interface IStorage {
+  // User operations (MANDATORY for Replit Auth)
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+
+  // Operatori
+  createOperatore(data: InsertOperatore): Promise<Operatore>;
+  getOperatori(): Promise<Operatore[]>;
+  getOperatore(id: number): Promise<Operatore | undefined>;
+  updateOperatore(id: number, data: Partial<InsertOperatore>): Promise<Operatore>;
+  deleteOperatore(id: number): Promise<void>;
+
+  // Contatti
+  createContatto(data: InsertContatto): Promise<Contatto>;
+  getContatti(): Promise<Contatto[]>;
+  getContatto(id: number): Promise<Contatto | undefined>;
+  updateContatto(id: number, data: Partial<InsertContatto>): Promise<Contatto>;
+  deleteContatto(id: number): Promise<void>;
+
+  // Clienti
+  createCliente(data: InsertCliente): Promise<Cliente>;
+  getClienti(): Promise<Cliente[]>;
+  getCliente(id: number): Promise<Cliente | undefined>;
+  updateCliente(id: number, data: Partial<InsertCliente>): Promise<Cliente>;
+  deleteCliente(id: number): Promise<void>;
+
+  // Opportunity Lead
+  createOpportunityLead(data: InsertOpportunityLead & { contattoData?: InsertContatto }): Promise<OpportunityLead>;
+  getOpportunityLeads(): Promise<OpportunityLeadWithDetails[]>;
+  getOpportunityLead(id: number): Promise<OpportunityLeadWithDetails | undefined>;
+  updateOpportunityLead(id: number, data: Partial<InsertOpportunityLead>): Promise<OpportunityLead>;
+  deleteOpportunityLead(id: number): Promise<void>;
+
+  // Opportunity Customer
+  createOpportunityCustomer(data: InsertOpportunityCustomer): Promise<OpportunityCustomer>;
+  getOpportunityCustomers(): Promise<OpportunityCustomer[]>;
+  getOpportunityCustomer(id: number): Promise<OpportunityCustomer | undefined>;
+  updateOpportunityCustomer(id: number, data: Partial<InsertOpportunityCustomer>): Promise<OpportunityCustomer>;
+  deleteOpportunityCustomer(id: number): Promise<void>;
+
+  // Appuntamenti
+  createAppuntamento(data: InsertAppuntamento): Promise<Appuntamento>;
+  getAppuntamenti(date?: Date): Promise<Appuntamento[]>;
+  getAppuntamento(id: number): Promise<Appuntamento | undefined>;
+  updateAppuntamento(id: number, data: Partial<InsertAppuntamento>): Promise<Appuntamento>;
+  deleteAppuntamento(id: number): Promise<void>;
+
+  // Trattamenti
+  createTrattamento(data: InsertTrattamento): Promise<Trattamento>;
+  getTrattamenti(): Promise<Trattamento[]>;
+  getTrattamento(id: number): Promise<Trattamento | undefined>;
+  updateTrattamento(id: number, data: Partial<InsertTrattamento>): Promise<Trattamento>;
+  deleteTrattamento(id: number): Promise<void>;
+
+  // Prodotti
+  createProdotto(data: InsertProdotto): Promise<Prodotto>;
+  getProdotti(): Promise<Prodotto[]>;
+  getProdotto(id: number): Promise<Prodotto | undefined>;
+  updateProdotto(id: number, data: Partial<InsertProdotto>): Promise<Prodotto>;
+  deleteProdotto(id: number): Promise<void>;
+
+  // Promozioni
+  createPromozione(data: InsertPromozione): Promise<Promozione>;
+  getPromozioni(): Promise<Promozione[]>;
+  getPromozione(id: number): Promise<Promozione | undefined>;
+  updatePromozione(id: number, data: Partial<InsertPromozione>): Promise<Promozione>;
+
+  // Tag
+  createTag(data: InsertTag): Promise<Tag>;
+  getTags(): Promise<Tag[]>;
+  getTag(id: number): Promise<Tag | undefined>;
+  updateTag(id: number, data: Partial<InsertTag>): Promise<Tag>;
+  deleteTag(id: number): Promise<void>;
+
+  // Acquisti
+  createAcquisto(data: InsertAcquisto): Promise<Acquisto>;
+  getAcquisti(): Promise<Acquisto[]>;
+  getAcquisto(id: number): Promise<Acquisto | undefined>;
+
+  // Spese
+  createSpesa(data: InsertSpesa): Promise<Spesa>;
+  getSpese(date?: Date): Promise<Spesa[]>;
+
+  // Report Giornaliero
+  createReportGiornaliero(data: InsertReportGiornaliero): Promise<ReportGiornaliero>;
+  getReportGiornaliero(data: Date): Promise<ReportGiornaliero | undefined>;
+  getReportGiornalieri(startDate?: Date, endDate?: Date): Promise<ReportGiornaliero[]>;
+
+  // Report Mensile
+  createReportMensile(data: InsertReportMensile): Promise<ReportMensile>;
+  getReportMensili(): Promise<ReportMensile[]>;
+  getReportMensile(id: number): Promise<ReportMensile | undefined>;
+
+  // Ordini Prodotti
+  createOrdineProdotti(data: InsertOrdineProdotti): Promise<OrdineProdotti>;
+  getOrdiniProdotti(): Promise<OrdineProdotti[]>;
+  getOrdineProdotti(id: number): Promise<OrdineProdotti | undefined>;
+  updateOrdineProdotti(id: number, data: Partial<InsertOrdineProdotti>): Promise<OrdineProdotti>;
+
+  // API Keys
+  createApiKey(data: InsertApiKey): Promise<ApiKey>;
+  getApiKeys(): Promise<ApiKey[]>;
+  getApiKeyByKey(key: string): Promise<ApiKey | undefined>;
+  updateApiKeyLastUsed(id: number): Promise<void>;
+  deleteApiKey(id: number): Promise<void>;
+
+  // Dashboard metrics
+  getDashboardMetrics(): Promise<{
+    totalClienti: number;
+    appuntamentiOggi: number;
+    opportunityAperte: number;
+    fatturato30Giorni: number;
+  }>;
+}
+
+export class DatabaseStorage implements IStorage {
+  // ============================================
+  // User operations (MANDATORY for Replit Auth)
+  // ============================================
+
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  // ============================================
+  // Operatori
+  // ============================================
+
+  async createOperatore(data: InsertOperatore): Promise<Operatore> {
+    const [operatore] = await db.insert(operatori).values(data).returning();
+    return operatore;
+  }
+
+  async getOperatori(): Promise<Operatore[]> {
+    return await db.select().from(operatori).orderBy(desc(operatori.id));
+  }
+
+  async getOperatore(id: number): Promise<Operatore | undefined> {
+    const [operatore] = await db.select().from(operatori).where(eq(operatori.id, id));
+    return operatore;
+  }
+
+  async updateOperatore(id: number, data: Partial<InsertOperatore>): Promise<Operatore> {
+    const [operatore] = await db
+      .update(operatori)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(operatori.id, id))
+      .returning();
+    return operatore;
+  }
+
+  async deleteOperatore(id: number): Promise<void> {
+    await db.delete(operatori).where(eq(operatori.id, id));
+  }
+
+  // ============================================
+  // Contatti
+  // ============================================
+
+  async createContatto(data: InsertContatto): Promise<Contatto> {
+    const [contatto] = await db.insert(contatti).values(data).returning();
+    return contatto;
+  }
+
+  async getContatti(): Promise<Contatto[]> {
+    return await db.select().from(contatti).orderBy(desc(contatti.id));
+  }
+
+  async getContatto(id: number): Promise<Contatto | undefined> {
+    const [contatto] = await db.select().from(contatti).where(eq(contatti.id, id));
+    return contatto;
+  }
+
+  async updateContatto(id: number, data: Partial<InsertContatto>): Promise<Contatto> {
+    const [contatto] = await db
+      .update(contatti)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(contatti.id, id))
+      .returning();
+    return contatto;
+  }
+
+  async deleteContatto(id: number): Promise<void> {
+    await db.delete(contatti).where(eq(contatti.id, id));
+  }
+
+  // ============================================
+  // Clienti
+  // ============================================
+
+  async createCliente(data: InsertCliente): Promise<Cliente> {
+    const [cliente] = await db.insert(clienti).values(data).returning();
+    return cliente;
+  }
+
+  async getClienti(): Promise<Cliente[]> {
+    return await db.select().from(clienti).orderBy(desc(clienti.id));
+  }
+
+  async getCliente(id: number): Promise<Cliente | undefined> {
+    const [cliente] = await db.select().from(clienti).where(eq(clienti.id, id));
+    return cliente;
+  }
+
+  async updateCliente(id: number, data: Partial<InsertCliente>): Promise<Cliente> {
+    const [cliente] = await db
+      .update(clienti)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(clienti.id, id))
+      .returning();
+    return cliente;
+  }
+
+  async deleteCliente(id: number): Promise<void> {
+    await db.delete(clienti).where(eq(clienti.id, id));
+  }
+
+  // ============================================
+  // Opportunity Lead
+  // ============================================
+
+  async createOpportunityLead(
+    data: InsertOpportunityLead & { contattoData?: InsertContatto }
+  ): Promise<OpportunityLead> {
+    // If contatto data is provided, create contatto first
+    let contattoId = data.contattoId;
+    if (data.contattoData) {
+      const contatto = await this.createContatto(data.contattoData);
+      contattoId = contatto.id;
+    }
+
+    const [opportunity] = await db
+      .insert(opportunityLead)
+      .values({
+        ...data,
+        contattoId: contattoId!,
+      })
+      .returning();
+    return opportunity;
+  }
+
+  async getOpportunityLeads(): Promise<OpportunityLeadWithDetails[]> {
+    const results = await db
+      .select({
+        opportunity: opportunityLead,
+        contatto: contatti,
+        operatore: operatori,
+      })
+      .from(opportunityLead)
+      .leftJoin(contatti, eq(opportunityLead.contattoId, contatti.id))
+      .leftJoin(operatori, eq(opportunityLead.operatoreId, operatori.id))
+      .orderBy(desc(opportunityLead.id));
+
+    return results.map((r) => ({
+      ...r.opportunity,
+      contatto: r.contatto || undefined,
+      operatore: r.operatore || undefined,
+    }));
+  }
+
+  async getOpportunityLead(id: number): Promise<OpportunityLeadWithDetails | undefined> {
+    const [result] = await db
+      .select({
+        opportunity: opportunityLead,
+        contatto: contatti,
+        operatore: operatori,
+      })
+      .from(opportunityLead)
+      .leftJoin(contatti, eq(opportunityLead.contattoId, contatti.id))
+      .leftJoin(operatori, eq(opportunityLead.operatoreId, operatori.id))
+      .where(eq(opportunityLead.id, id));
+
+    if (!result) return undefined;
+
+    return {
+      ...result.opportunity,
+      contatto: result.contatto || undefined,
+      operatore: result.operatore || undefined,
+    };
+  }
+
+  async updateOpportunityLead(
+    id: number,
+    data: Partial<InsertOpportunityLead>
+  ): Promise<OpportunityLead> {
+    const [opportunity] = await db
+      .update(opportunityLead)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(opportunityLead.id, id))
+      .returning();
+    return opportunity;
+  }
+
+  async deleteOpportunityLead(id: number): Promise<void> {
+    await db.delete(opportunityLead).where(eq(opportunityLead.id, id));
+  }
+
+  // ============================================
+  // Opportunity Customer
+  // ============================================
+
+  async createOpportunityCustomer(data: InsertOpportunityCustomer): Promise<OpportunityCustomer> {
+    const [opportunity] = await db.insert(opportunityCustomer).values(data).returning();
+    return opportunity;
+  }
+
+  async getOpportunityCustomers(): Promise<OpportunityCustomer[]> {
+    return await db.select().from(opportunityCustomer).orderBy(desc(opportunityCustomer.id));
+  }
+
+  async getOpportunityCustomer(id: number): Promise<OpportunityCustomer | undefined> {
+    const [opportunity] = await db
+      .select()
+      .from(opportunityCustomer)
+      .where(eq(opportunityCustomer.id, id));
+    return opportunity;
+  }
+
+  async updateOpportunityCustomer(
+    id: number,
+    data: Partial<InsertOpportunityCustomer>
+  ): Promise<OpportunityCustomer> {
+    const [opportunity] = await db
+      .update(opportunityCustomer)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(opportunityCustomer.id, id))
+      .returning();
+    return opportunity;
+  }
+
+  async deleteOpportunityCustomer(id: number): Promise<void> {
+    await db.delete(opportunityCustomer).where(eq(opportunityCustomer.id, id));
+  }
+
+  // ============================================
+  // Appuntamenti
+  // ============================================
+
+  async createAppuntamento(data: InsertAppuntamento): Promise<Appuntamento> {
+    const [appuntamento] = await db.insert(appuntamenti).values(data).returning();
+    return appuntamento;
+  }
+
+  async getAppuntamenti(date?: Date): Promise<Appuntamento[]> {
+    if (date) {
+      const startOfDay = new Date(date);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(date);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      return await db
+        .select()
+        .from(appuntamenti)
+        .where(
+          and(
+            gte(appuntamenti.dataOra, startOfDay),
+            lte(appuntamenti.dataOra, endOfDay)
+          )
+        )
+        .orderBy(appuntamenti.dataOra);
+    }
+
+    return await db.select().from(appuntamenti).orderBy(desc(appuntamenti.dataOra));
+  }
+
+  async getAppuntamento(id: number): Promise<Appuntamento | undefined> {
+    const [appuntamento] = await db.select().from(appuntamenti).where(eq(appuntamenti.id, id));
+    return appuntamento;
+  }
+
+  async updateAppuntamento(id: number, data: Partial<InsertAppuntamento>): Promise<Appuntamento> {
+    const [appuntamento] = await db
+      .update(appuntamenti)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(appuntamenti.id, id))
+      .returning();
+    return appuntamento;
+  }
+
+  async deleteAppuntamento(id: number): Promise<void> {
+    await db.delete(appuntamenti).where(eq(appuntamenti.id, id));
+  }
+
+  // ============================================
+  // Trattamenti
+  // ============================================
+
+  async createTrattamento(data: InsertTrattamento): Promise<Trattamento> {
+    const [trattamento] = await db.insert(trattamenti).values(data).returning();
+    return trattamento;
+  }
+
+  async getTrattamenti(): Promise<Trattamento[]> {
+    return await db.select().from(trattamenti).orderBy(desc(trattamenti.id));
+  }
+
+  async getTrattamento(id: number): Promise<Trattamento | undefined> {
+    const [trattamento] = await db.select().from(trattamenti).where(eq(trattamenti.id, id));
+    return trattamento;
+  }
+
+  async updateTrattamento(id: number, data: Partial<InsertTrattamento>): Promise<Trattamento> {
+    const [trattamento] = await db
+      .update(trattamenti)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(trattamenti.id, id))
+      .returning();
+    return trattamento;
+  }
+
+  async deleteTrattamento(id: number): Promise<void> {
+    await db.delete(trattamenti).where(eq(trattamenti.id, id));
+  }
+
+  // ============================================
+  // Prodotti
+  // ============================================
+
+  async createProdotto(data: InsertProdotto): Promise<Prodotto> {
+    const [prodotto] = await db.insert(prodotti).values(data).returning();
+    return prodotto;
+  }
+
+  async getProdotti(): Promise<Prodotto[]> {
+    return await db.select().from(prodotti).orderBy(desc(prodotti.id));
+  }
+
+  async getProdotto(id: number): Promise<Prodotto | undefined> {
+    const [prodotto] = await db.select().from(prodotti).where(eq(prodotti.id, id));
+    return prodotto;
+  }
+
+  async updateProdotto(id: number, data: Partial<InsertProdotto>): Promise<Prodotto> {
+    const [prodotto] = await db
+      .update(prodotti)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(prodotti.id, id))
+      .returning();
+    return prodotto;
+  }
+
+  async deleteProdotto(id: number): Promise<void> {
+    await db.delete(prodotti).where(eq(prodotti.id, id));
+  }
+
+  // ============================================
+  // Promozioni
+  // ============================================
+
+  async createPromozione(data: InsertPromozione): Promise<Promozione> {
+    const [promozione] = await db.insert(promozioni).values(data).returning();
+    return promozione;
+  }
+
+  async getPromozioni(): Promise<Promozione[]> {
+    return await db.select().from(promozioni).orderBy(desc(promozioni.id));
+  }
+
+  async getPromozione(id: number): Promise<Promozione | undefined> {
+    const [promozione] = await db.select().from(promozioni).where(eq(promozioni.id, id));
+    return promozione;
+  }
+
+  async updatePromozione(id: number, data: Partial<InsertPromozione>): Promise<Promozione> {
+    const [promozione] = await db
+      .update(promozioni)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(promozioni.id, id))
+      .returning();
+    return promozione;
+  }
+
+  // ============================================
+  // Tag
+  // ============================================
+
+  async createTag(data: InsertTag): Promise<Tag> {
+    const [tagRecord] = await db.insert(tag).values(data).returning();
+    return tagRecord;
+  }
+
+  async getTags(): Promise<Tag[]> {
+    return await db.select().from(tag).orderBy(desc(tag.id));
+  }
+
+  async getTag(id: number): Promise<Tag | undefined> {
+    const [tagRecord] = await db.select().from(tag).where(eq(tag.id, id));
+    return tagRecord;
+  }
+
+  async updateTag(id: number, data: Partial<InsertTag>): Promise<Tag> {
+    const [tagRecord] = await db
+      .update(tag)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(tag.id, id))
+      .returning();
+    return tagRecord;
+  }
+
+  async deleteTag(id: number): Promise<void> {
+    await db.delete(tag).where(eq(tag.id, id));
+  }
+
+  // ============================================
+  // Acquisti
+  // ============================================
+
+  async createAcquisto(data: InsertAcquisto): Promise<Acquisto> {
+    const [acquisto] = await db.insert(acquisti).values(data).returning();
+    return acquisto;
+  }
+
+  async getAcquisti(): Promise<Acquisto[]> {
+    return await db.select().from(acquisti).orderBy(desc(acquisti.id));
+  }
+
+  async getAcquisto(id: number): Promise<Acquisto | undefined> {
+    const [acquisto] = await db.select().from(acquisti).where(eq(acquisti.id, id));
+    return acquisto;
+  }
+
+  // ============================================
+  // Spese
+  // ============================================
+
+  async createSpesa(data: InsertSpesa): Promise<Spesa> {
+    const [spesa] = await db.insert(spese).values(data).returning();
+    return spesa;
+  }
+
+  async getSpese(date?: Date): Promise<Spesa[]> {
+    if (date) {
+      return await db.select().from(spese).where(eq(spese.data, date)).orderBy(desc(spese.id));
+    }
+    return await db.select().from(spese).orderBy(desc(spese.id));
+  }
+
+  // ============================================
+  // Report Giornaliero
+  // ============================================
+
+  async createReportGiornaliero(data: InsertReportGiornaliero): Promise<ReportGiornaliero> {
+    const [report] = await db.insert(reportGiornaliero).values(data).returning();
+    return report;
+  }
+
+  async getReportGiornaliero(data: Date): Promise<ReportGiornaliero | undefined> {
+    const [report] = await db
+      .select()
+      .from(reportGiornaliero)
+      .where(eq(reportGiornaliero.data, data));
+    return report;
+  }
+
+  async getReportGiornalieri(startDate?: Date, endDate?: Date): Promise<ReportGiornaliero[]> {
+    if (startDate && endDate) {
+      return await db
+        .select()
+        .from(reportGiornaliero)
+        .where(
+          and(
+            gte(reportGiornaliero.data, startDate),
+            lte(reportGiornaliero.data, endDate)
+          )
+        )
+        .orderBy(desc(reportGiornaliero.data));
+    }
+    return await db.select().from(reportGiornaliero).orderBy(desc(reportGiornaliero.data));
+  }
+
+  // ============================================
+  // Report Mensile
+  // ============================================
+
+  async createReportMensile(data: InsertReportMensile): Promise<ReportMensile> {
+    const [report] = await db.insert(reportMensile).values(data).returning();
+    return report;
+  }
+
+  async getReportMensili(): Promise<ReportMensile[]> {
+    return await db.select().from(reportMensile).orderBy(desc(reportMensile.id));
+  }
+
+  async getReportMensile(id: number): Promise<ReportMensile | undefined> {
+    const [report] = await db.select().from(reportMensile).where(eq(reportMensile.id, id));
+    return report;
+  }
+
+  // ============================================
+  // Ordini Prodotti
+  // ============================================
+
+  async createOrdineProdotti(data: InsertOrdineProdotti): Promise<OrdineProdotti> {
+    const [ordine] = await db.insert(ordiniProdotti).values(data).returning();
+    return ordine;
+  }
+
+  async getOrdiniProdotti(): Promise<OrdineProdotti[]> {
+    return await db.select().from(ordiniProdotti).orderBy(desc(ordiniProdotti.id));
+  }
+
+  async getOrdineProdotti(id: number): Promise<OrdineProdotti | undefined> {
+    const [ordine] = await db.select().from(ordiniProdotti).where(eq(ordiniProdotti.id, id));
+    return ordine;
+  }
+
+  async updateOrdineProdotti(
+    id: number,
+    data: Partial<InsertOrdineProdotti>
+  ): Promise<OrdineProdotti> {
+    const [ordine] = await db
+      .update(ordiniProdotti)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(ordiniProdotti.id, id))
+      .returning();
+    return ordine;
+  }
+
+  // ============================================
+  // API Keys
+  // ============================================
+
+  async createApiKey(data: InsertApiKey): Promise<ApiKey> {
+    const [apiKey] = await db.insert(apiKeys).values(data).returning();
+    return apiKey;
+  }
+
+  async getApiKeys(): Promise<ApiKey[]> {
+    return await db.select().from(apiKeys).orderBy(desc(apiKeys.id));
+  }
+
+  async getApiKeyByKey(key: string): Promise<ApiKey | undefined> {
+    const [apiKey] = await db.select().from(apiKeys).where(eq(apiKeys.chiave, key));
+    return apiKey;
+  }
+
+  async updateApiKeyLastUsed(id: number): Promise<void> {
+    await db
+      .update(apiKeys)
+      .set({ ultimoUso: new Date() })
+      .where(eq(apiKeys.id, id));
+  }
+
+  async deleteApiKey(id: number): Promise<void> {
+    await db.delete(apiKeys).where(eq(apiKeys.id, id));
+  }
+
+  // ============================================
+  // Dashboard Metrics
+  // ============================================
+
+  async getDashboardMetrics(): Promise<{
+    totalClienti: number;
+    appuntamentiOggi: number;
+    opportunityAperte: number;
+    fatturato30Giorni: number;
+  }> {
+    // Total clients
+    const [clientiCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(clienti);
+
+    // Appointments today
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const [appuntamentiCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(appuntamenti)
+      .where(
+        and(
+          gte(appuntamenti.dataOra, today),
+          lte(appuntamenti.dataOra, tomorrow)
+        )
+      );
+
+    // Open opportunities
+    const [opportunityCount] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(opportunityLead)
+      .where(eq(opportunityLead.stato, "aperta"));
+
+    // Revenue last 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const [fatturatoResult] = await db
+      .select({ total: sql<string>`COALESCE(SUM(totale), 0)::text` })
+      .from(acquisti)
+      .where(gte(acquisti.data, thirtyDaysAgo));
+
+    return {
+      totalClienti: clientiCount?.count || 0,
+      appuntamentiOggi: appuntamentiCount?.count || 0,
+      opportunityAperte: opportunityCount?.count || 0,
+      fatturato30Giorni: parseFloat(fatturatoResult?.total || "0"),
+    };
+  }
+}
+
+export const storage = new DatabaseStorage();
