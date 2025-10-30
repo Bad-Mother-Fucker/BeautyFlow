@@ -24,7 +24,11 @@ import {
   User, 
   Clock,
   Euro,
-  Zap
+  Zap,
+  MoreVertical,
+  X,
+  RefreshCw,
+  CheckCircle
 } from "lucide-react";
 import {
   Dialog,
@@ -49,6 +53,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertAppuntamentoTrattamentoSchema } from "@shared/schema";
@@ -82,6 +93,41 @@ export default function AppuntamentoDetailPage() {
     queryKey: ["/api/operatori"],
     enabled: isAuthenticated,
   });
+
+  const { data: currentUser } = useQuery<{ role: string }>({
+    queryKey: ["/api/auth/user"],
+    enabled: isAuthenticated,
+  });
+
+  const cambiaStatoMutation = useMutation({
+    mutationFn: async (stato: string) => {
+      const response = await apiRequest("PATCH", `/api/appuntamenti/${id}/stato`, { stato });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/appuntamenti/${id}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/appuntamenti"] });
+      toast({
+        title: "Stato aggiornato",
+        description: "Lo stato dell'appuntamento è stato modificato con successo",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Errore",
+        description: "Impossibile modificare lo stato dell'appuntamento",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Check if appointment is editable
+  const isReadOnly = appuntamento && 
+    ['rinviato', 'annullato', 'chiuso'].includes(appuntamento.stato) &&
+    currentUser?.role !== 'gestore' &&
+    currentUser?.role !== 'amministratore';
+
+  const canEdit = !isReadOnly;
 
   // Calculate totals
   const durataTotale = istanze?.reduce((sum, ist) => sum + (ist.durata || 0), 0) || 0;
@@ -138,9 +184,43 @@ export default function AppuntamentoDetailPage() {
             </p>
           </div>
         </div>
-        <Badge variant={appuntamento.stato === "chiuso" ? "default" : "secondary"} className="text-sm">
-          {appuntamento.stato || "in_attesa"}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant={appuntamento.stato === "chiuso" ? "default" : "secondary"} className="text-sm">
+            {appuntamento.stato || "in_attesa"}
+          </Badge>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" data-testid="button-appointment-actions">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={() => cambiaStatoMutation.mutate("chiuso")}
+                data-testid="button-close-appointment"
+              >
+                <CheckCircle className="mr-2 h-4 w-4" />
+                Chiudi
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => cambiaStatoMutation.mutate("rinviato")}
+                data-testid="button-postpone-appointment"
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Rinvia
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => cambiaStatoMutation.mutate("annullato")}
+                className="text-destructive focus:text-destructive"
+                data-testid="button-cancel-appointment"
+              >
+                <X className="mr-2 h-4 w-4" />
+                Annulla
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       {/* Appointment Info Card */}
@@ -205,17 +285,21 @@ export default function AppuntamentoDetailPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="font-heading">Trattamenti</CardTitle>
-            <IstanzaDialog 
-              appuntamentoId={parseInt(id || "0")}
-              trattamenti={trattamenti || []}
-              operatori={operatori || []}
-              onOpenChange={setIsAddDialogOpen}
-            >
-              <Button className="gap-2" data-testid="button-add-treatment">
-                <Plus className="w-4 h-4" />
-                Aggiungi Trattamento
-              </Button>
-            </IstanzaDialog>
+            {canEdit ? (
+              <IstanzaDialog 
+                appuntamentoId={parseInt(id || "0")}
+                trattamenti={trattamenti || []}
+                operatori={operatori || []}
+                onOpenChange={setIsAddDialogOpen}
+              >
+                <Button className="gap-2" data-testid="button-add-treatment">
+                  <Plus className="w-4 h-4" />
+                  Aggiungi Trattamento
+                </Button>
+              </IstanzaDialog>
+            ) : (
+              <Badge variant="secondary">Sola lettura</Badge>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -270,19 +354,21 @@ export default function AppuntamentoDetailPage() {
                           </div>
                         </div>
                         
-                        <div className="flex gap-1 ml-4">
-                          <IstanzaDialog
-                            appuntamentoId={parseInt(id || "0")}
-                            trattamenti={trattamenti || []}
-                            operatori={operatori || []}
-                            editingInstance={istanza}
-                          >
-                            <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-edit-${istanza.id}`}>
-                              <Edit2 className="w-4 h-4" />
-                            </Button>
-                          </IstanzaDialog>
-                          <DeleteIstanzaButton istanzaId={istanza.id} appuntamentoId={parseInt(id || "0")} />
-                        </div>
+                        {canEdit && (
+                          <div className="flex gap-1 ml-4">
+                            <IstanzaDialog
+                              appuntamentoId={parseInt(id || "0")}
+                              trattamenti={trattamenti || []}
+                              operatori={operatori || []}
+                              editingInstance={istanza}
+                            >
+                              <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`button-edit-${istanza.id}`}>
+                                <Edit2 className="w-4 h-4" />
+                              </Button>
+                            </IstanzaDialog>
+                            <DeleteIstanzaButton istanzaId={istanza.id} appuntamentoId={parseInt(id || "0")} />
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
