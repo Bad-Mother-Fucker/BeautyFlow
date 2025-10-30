@@ -486,16 +486,18 @@ export default function AppuntamentoDetailPage() {
           ) : (
             <div className="text-center py-12">
               <p className="text-muted-foreground mb-4">Nessun trattamento aggiunto</p>
-              <IstanzaDialog 
-                appuntamentoId={parseInt(id || "0")}
-                trattamenti={trattamenti || []}
-                operatori={operatori || []}
-              >
-                <Button variant="outline" data-testid="button-add-first-treatment">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Aggiungi Primo Trattamento
-                </Button>
-              </IstanzaDialog>
+              {appuntamento.stato === 'aperto' && (
+                <IstanzaDialog 
+                  appuntamentoId={parseInt(id || "0")}
+                  trattamenti={trattamenti || []}
+                  operatori={operatori || []}
+                >
+                  <Button variant="outline" data-testid="button-add-first-treatment">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Aggiungi Primo Trattamento
+                  </Button>
+                </IstanzaDialog>
+              )}
             </div>
           )}
         </CardContent>
