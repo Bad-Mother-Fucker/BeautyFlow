@@ -388,6 +388,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/appuntamenti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const appuntamento = await storage.getAppuntamento(id);
+      if (!appuntamento) {
+        return res.status(404).json({ message: "Appuntamento not found" });
+      }
+      res.json(appuntamento);
+    } catch (error) {
+      console.error("Error fetching appuntamento:", error);
+      res.status(500).json({ message: "Failed to fetch appuntamento" });
+    }
+  });
+
   app.delete("/api/appuntamenti/:id", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
