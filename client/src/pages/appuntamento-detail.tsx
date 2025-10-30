@@ -25,10 +25,10 @@ import {
   Clock,
   Euro,
   Zap,
-  MoreVertical,
   X,
   RefreshCw,
-  CheckCircle
+  CheckCircle,
+  FolderOpen
 } from "lucide-react";
 import {
   Dialog,
@@ -53,13 +53,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertAppuntamentoTrattamentoSchema } from "@shared/schema";
@@ -73,6 +66,11 @@ export default function AppuntamentoDetailPage() {
   const { isAuthenticated } = useAuth();
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [editingInstance, setEditingInstance] = useState<AppuntamentoTrattamento | null>(null);
+  const [isChiudiDialogOpen, setIsChiudiDialogOpen] = useState(false);
+  const [isRinviaDialogOpen, setIsRinviaDialogOpen] = useState(false);
+  const [selectedOperatoreId, setSelectedOperatoreId] = useState<number | null>(null);
+  const [rinvioData, setRinvioData] = useState("");
+  const [rinvioOra, setRinvioOra] = useState("");
 
   const { data: appuntamento, isLoading: appLoading } = useQuery<Appuntamento>({
     queryKey: [`/api/appuntamenti/${id}`],
@@ -121,6 +119,59 @@ export default function AppuntamentoDetailPage() {
     },
   });
 
+  const chiudiAppuntamentoMutation = useMutation({
+    mutationFn: async (operatoreId: number) => {
+      const response = await apiRequest("POST", `/api/appuntamenti/${id}/chiudi`, { operatoreId });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/appuntamenti/${id}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/appuntamenti/${id}/trattamenti`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/appuntamenti"] });
+      setIsChiudiDialogOpen(false);
+      setSelectedOperatoreId(null);
+      toast({
+        title: "Appuntamento chiuso",
+        description: "L'appuntamento è stato chiuso con successo",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Errore",
+        description: "Impossibile chiudere l'appuntamento",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const rinviaAppuntamentoMutation = useMutation({
+    mutationFn: async ({ data, ora }: { data: string; ora: string }) => {
+      const response = await apiRequest("POST", `/api/appuntamenti/${id}/rinvia`, { 
+        nuovaData: data,
+        nuovaOra: ora 
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [`/api/appuntamenti/${id}`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/appuntamenti"] });
+      setIsRinviaDialogOpen(false);
+      setRinvioData("");
+      setRinvioOra("");
+      toast({
+        title: "Appuntamento rinviato",
+        description: "L'appuntamento è stato rinviato con successo",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Errore",
+        description: "Impossibile rinviare l'appuntamento",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Check if appointment is editable
   const isReadOnly = appuntamento && 
     ['rinviato', 'annullato', 'chiuso'].includes(appuntamento.stato) &&
@@ -129,12 +180,20 @@ export default function AppuntamentoDetailPage() {
 
   const canEdit = !isReadOnly;
 
-  // Check if user can change stato: operatrice can only change stato if appointment is 'aperto'
-  const canChangeStato = appuntamento && (
+  // Check if user can change stato: operatrice can only change stato when appointment is 'aperto'
+  // But everyone can reopen a closed appointment
+  const canChangeStatoWhenOpen = appuntamento && appuntamento.stato === 'aperto' && (
     currentUser?.role === 'gestore' || 
     currentUser?.role === 'amministratore' ||
-    (currentUser?.role === 'operatrice' && appuntamento.stato === 'aperto')
+    currentUser?.role === 'operatrice'
   );
+
+  const canReopenAppuntamento = appuntamento && 
+    ['chiuso', 'rinviato', 'annullato'].includes(appuntamento.stato) && (
+      currentUser?.role === 'gestore' || 
+      currentUser?.role === 'amministratore' ||
+      currentUser?.role === 'operatrice'
+    );
 
   // Calculate totals
   const durataTotale = istanze?.reduce((sum, ist) => sum + (ist.durata || 0), 0) || 0;
@@ -195,40 +254,50 @@ export default function AppuntamentoDetailPage() {
           <Badge variant={appuntamento.stato === "chiuso" ? "default" : "secondary"} className="text-sm">
             {appuntamento.stato || "aperto"}
           </Badge>
-          {canChangeStato && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" data-testid="button-appointment-actions">
-                  <MoreVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={() => cambiaStatoMutation.mutate("chiuso")}
+          <div className="flex items-center gap-2">
+            {canChangeStatoWhenOpen && (
+              <>
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => setIsChiudiDialogOpen(true)}
                   data-testid="button-close-appointment"
                 >
                   <CheckCircle className="mr-2 h-4 w-4" />
                   Chiudi
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => cambiaStatoMutation.mutate("rinviato")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsRinviaDialogOpen(true)}
                   data-testid="button-postpone-appointment"
                 >
                   <RefreshCw className="mr-2 h-4 w-4" />
                   Rinvia
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
                   onClick={() => cambiaStatoMutation.mutate("annullato")}
-                  className="text-destructive focus:text-destructive"
                   data-testid="button-cancel-appointment"
                 >
                   <X className="mr-2 h-4 w-4" />
                   Annulla
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+                </Button>
+              </>
+            )}
+            {canReopenAppuntamento && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => cambiaStatoMutation.mutate("aperto")}
+                data-testid="button-open-appointment"
+              >
+                <FolderOpen className="mr-2 h-4 w-4" />
+                Apri
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -401,6 +470,96 @@ export default function AppuntamentoDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Dialog Chiusura Appuntamento */}
+      <Dialog open={isChiudiDialogOpen} onOpenChange={setIsChiudiDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Chiudi Appuntamento</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Seleziona l'operatrice che ha eseguito i trattamenti. Verrà assegnata automaticamente a tutti i trattamenti di questo appuntamento.
+            </p>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Operatrice *</label>
+              <Select
+                value={selectedOperatoreId?.toString() || ""}
+                onValueChange={(value) => setSelectedOperatoreId(parseInt(value))}
+              >
+                <SelectTrigger data-testid="select-operatore-chiusura">
+                  <SelectValue placeholder="Seleziona operatrice" />
+                </SelectTrigger>
+                <SelectContent>
+                  {operatori?.map((op) => (
+                    <SelectItem key={op.id} value={op.id.toString()}>
+                      {op.nome} {op.cognome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-3 justify-end pt-4">
+              <Button type="button" variant="outline" onClick={() => setIsChiudiDialogOpen(false)}>
+                Annulla
+              </Button>
+              <Button
+                onClick={() => selectedOperatoreId && chiudiAppuntamentoMutation.mutate(selectedOperatoreId)}
+                disabled={!selectedOperatoreId || chiudiAppuntamentoMutation.isPending}
+                data-testid="button-confirm-close"
+              >
+                {chiudiAppuntamentoMutation.isPending ? "Chiusura..." : "Conferma Chiusura"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Rinvio Appuntamento */}
+      <Dialog open={isRinviaDialogOpen} onOpenChange={setIsRinviaDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rinvia Appuntamento</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Seleziona la nuova data e ora. Verrà creata una copia esatta dell'appuntamento con tutti i trattamenti, e lo stato di questo appuntamento diventerà "rinviato".
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Nuova Data *</label>
+                <Input
+                  type="date"
+                  value={rinvioData}
+                  onChange={(e) => setRinvioData(e.target.value)}
+                  data-testid="input-rinvio-data"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Nuova Ora *</label>
+                <Input
+                  type="time"
+                  value={rinvioOra}
+                  onChange={(e) => setRinvioOra(e.target.value)}
+                  data-testid="input-rinvio-ora"
+                />
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end pt-4">
+              <Button type="button" variant="outline" onClick={() => setIsRinviaDialogOpen(false)}>
+                Annulla
+              </Button>
+              <Button
+                onClick={() => rinvioData && rinvioOra && rinviaAppuntamentoMutation.mutate({ data: rinvioData, ora: rinvioOra })}
+                disabled={!rinvioData || !rinvioOra || rinviaAppuntamentoMutation.isPending}
+                data-testid="button-confirm-rinvia"
+              >
+                {rinviaAppuntamentoMutation.isPending ? "Rinvio..." : "Conferma Rinvio"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

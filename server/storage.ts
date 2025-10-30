@@ -119,6 +119,8 @@ export interface IStorage {
   getAppuntamentoDetails(id: number): Promise<any | undefined>;
   updateAppuntamento(id: number, data: Partial<InsertAppuntamento>): Promise<Appuntamento>;
   deleteAppuntamento(id: number): Promise<void>;
+  chiudiAppuntamento(id: number, operatoreId: number): Promise<Appuntamento>;
+  rinviaAppuntamento(id: number, nuovaDataOra: Date): Promise<Appuntamento>;
 
   // Trattamenti (Catalog - managed by gestore)
   createTrattamento(data: InsertTrattamento): Promise<Trattamento>;
@@ -765,6 +767,78 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAppuntamento(id: number): Promise<void> {
     await db.delete(appuntamenti).where(eq(appuntamenti.id, id));
+  }
+
+  async chiudiAppuntamento(id: number, operatoreId: number): Promise<Appuntamento> {
+    // Update appointment stato to 'chiuso' and set presenza to true
+    const [appuntamento] = await db
+      .update(appuntamenti)
+      .set({ stato: 'chiuso', presenza: true, updatedAt: new Date() })
+      .where(eq(appuntamenti.id, id))
+      .returning();
+
+    // Update all treatment instances for this appointment to assign the operator
+    await db
+      .update(appuntamentiTrattamenti)
+      .set({ operatoreId, updatedAt: new Date() })
+      .where(eq(appuntamentiTrattamenti.appuntamentoId, id));
+
+    return appuntamento;
+  }
+
+  async rinviaAppuntamento(id: number, nuovaDataOra: Date): Promise<Appuntamento> {
+    // Get original appointment
+    const originalAppuntamento = await this.getAppuntamento(id);
+    if (!originalAppuntamento) {
+      throw new Error("Appuntamento not found");
+    }
+
+    // Get all treatment instances for this appointment
+    const originalIstanze = await this.getAppuntamentiTrattamenti(id);
+
+    // Create new appointment with ALL original data except date/time and stato
+    const [nuovoAppuntamento] = await db.insert(appuntamenti).values({
+      clienteId: originalAppuntamento.clienteId,
+      operatoreId: originalAppuntamento.operatoreId,
+      cabina: originalAppuntamento.cabina,
+      dataOra: nuovaDataOra,
+      stato: 'aperto',
+      presenza: null,
+      note: originalAppuntamento.note,
+      prepagato: originalAppuntamento.prepagato,
+      promozioneId: originalAppuntamento.promozioneId,
+      prezzoPromozione: originalAppuntamento.prezzoPromozione,
+      prezzoPieno: originalAppuntamento.prezzoPieno,
+      dataRinvio: null,
+      incassoPrevisto: originalAppuntamento.incassoPrevisto,
+      opportunityId: originalAppuntamento.opportunityId,
+      keapId: originalAppuntamento.keapId,
+    }).returning();
+
+    // Duplicate all treatment instances for the new appointment
+    for (const istanza of originalIstanze) {
+      await db.insert(appuntamentiTrattamenti).values({
+        appuntamentoId: nuovoAppuntamento.id,
+        trattamentoId: istanza.trattamentoId,
+        zona: istanza.zona,
+        step: istanza.step,
+        operatoreId: istanza.operatoreId,
+        durata: istanza.durata,
+        prezzo: istanza.prezzo,
+        joule: istanza.joule,
+        impulsi: istanza.impulsi,
+        note: istanza.note,
+      });
+    }
+
+    // Update original appointment stato to 'rinviato' and presenza to false
+    const [updatedOriginal] = await db
+      .update(appuntamenti)
+      .set({ stato: 'rinviato', presenza: false, updatedAt: new Date() })
+      .where(eq(appuntamenti.id, id))
+      .returning();
+
+    return updatedOriginal;
   }
 
   // ============================================

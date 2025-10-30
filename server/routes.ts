@@ -445,6 +445,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/appuntamenti/:id/chiudi", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { operatoreId } = req.body;
+      
+      if (!operatoreId) {
+        return res.status(400).json({ message: "operatoreId is required" });
+      }
+      
+      const appuntamento = await storage.chiudiAppuntamento(id, parseInt(operatoreId));
+      res.json(appuntamento);
+    } catch (error) {
+      console.error("Error closing appuntamento:", error);
+      res.status(500).json({ message: "Failed to close appuntamento" });
+    }
+  });
+
+  app.post("/api/appuntamenti/:id/rinvia", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { nuovaData, nuovaOra } = req.body;
+      
+      if (!nuovaData || !nuovaOra) {
+        return res.status(400).json({ message: "nuovaData and nuovaOra are required" });
+      }
+      
+      // Combine date and time into a Date object
+      const nuovaDataOra = new Date(`${nuovaData}T${nuovaOra}`);
+      
+      const appuntamento = await storage.rinviaAppuntamento(id, nuovaDataOra);
+      res.json(appuntamento);
+    } catch (error) {
+      console.error("Error postponing appuntamento:", error);
+      res.status(500).json({ message: "Failed to postpone appuntamento" });
+    }
+  });
+
   app.get("/api/appuntamenti/:id/details", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);

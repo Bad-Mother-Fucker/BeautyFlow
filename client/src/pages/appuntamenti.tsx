@@ -455,10 +455,10 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
       if (rest.presenza !== null) payload.presenza = rest.presenza;
       if (rest.prepagato !== null) payload.prepagato = rest.prepagato;
       if (rest.promozioneId !== null) payload.promozioneId = rest.promozioneId;
-      if (rest.prezzoPromozione !== null) payload.prezzoPromozione = rest.prezzoPromozione;
-      if (rest.prezzoPieno !== null) payload.prezzoPieno = rest.prezzoPieno;
+      if (rest.prezzoPromozione !== null) payload.prezzoPromozione = rest.prezzoPromozione.toString();
+      if (rest.prezzoPieno !== null) payload.prezzoPieno = rest.prezzoPieno.toString();
       if (rest.dataRinvio !== null) payload.dataRinvio = rest.dataRinvio;
-      if (rest.incassoPrevisto !== null) payload.incassoPrevisto = rest.incassoPrevisto;
+      if (rest.incassoPrevisto !== null) payload.incassoPrevisto = rest.incassoPrevisto.toString();
       if (rest.opportunityId !== null) payload.opportunityId = rest.opportunityId;
       if (rest.keapId !== null) payload.keapId = rest.keapId;
 
