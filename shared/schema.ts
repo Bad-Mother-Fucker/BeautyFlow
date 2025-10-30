@@ -572,9 +572,12 @@ export const ordiniProdottiItemRelations = relations(ordiniProdottiItem, ({ one 
 export const insertOperatoreSchema = createInsertSchema(operatori).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertContattoSchema = createInsertSchema(contatti).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertClienteSchema = createInsertSchema(clienti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertTrattamentoSchema = createInsertSchema(trattamenti, {
+export const insertTrattamentoSchema = z.object({
+  nome: z.string().min(1, "Nome richiesto"),
+  descrizione: z.string().nullable().optional(),
+  tipo: z.string().min(1, "Tipo richiesto"),
   versioni: z.record(z.string(), z.number()),
-}).omit({ id: true, createdAt: true, updatedAt: true });
+});
 export const insertProdottoSchema = createInsertSchema(prodotti).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertPromozioneSchema = createInsertSchema(promozioni).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertTagSchema = createInsertSchema(tag).omit({ id: true, createdAt: true, updatedAt: true });
