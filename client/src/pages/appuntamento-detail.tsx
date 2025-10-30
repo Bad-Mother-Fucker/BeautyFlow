@@ -732,7 +732,7 @@ function IstanzaDialog({
                     <SelectContent>
                       {trattamenti.map((t) => (
                         <SelectItem key={t.id} value={t.id.toString()}>
-                          {t.nome} ({t.tipo})
+                          {t.nome}
                         </SelectItem>
                       ))}
                     </SelectContent>
