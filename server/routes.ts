@@ -329,6 +329,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/clienti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const cliente = await storage.getCliente(id);
+      if (!cliente) {
+        return res.status(404).json({ message: "Cliente not found" });
+      }
+      res.json(cliente);
+    } catch (error) {
+      console.error("Error fetching cliente:", error);
+      res.status(500).json({ message: "Failed to fetch cliente" });
+    }
+  });
+
   app.get("/api/clienti/:id/details", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -471,8 +485,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "nuovaData and nuovaOra are required" });
       }
       
-      // Combine date and time into a Date object (ISO format without timezone conversion)
-      const nuovaDataOra = new Date(`${nuovaData}T${nuovaOra}:00.000Z`);
+      // Combine date and time into a Date object (local time, no UTC conversion)
+      const nuovaDataOra = new Date(`${nuovaData}T${nuovaOra}:00`);
       
       const appuntamento = await storage.rinviaAppuntamento(id, nuovaDataOra);
       res.json(appuntamento);

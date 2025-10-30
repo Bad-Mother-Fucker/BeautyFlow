@@ -98,7 +98,7 @@ export default function AppuntamentoDetailPage() {
     telefono: string | null;
     email: string | null;
   }>({
-    queryKey: [`/api/clienti/${appuntamento?.clienteId}/details`],
+    queryKey: [`/api/clienti/${appuntamento?.clienteId}`],
     enabled: isAuthenticated && !!appuntamento?.clienteId,
   });
 
