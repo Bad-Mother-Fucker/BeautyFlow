@@ -41,7 +41,13 @@ Preferred communication style: Simple, everyday language.
   - **Operatrice**: Can only change appointment stato when it is `aperto`. Appointments in states `chiuso`, `rinviato`, `annullato` are read-only (cannot change stato or edit treatments).
   - **Gestore/Amministratore**: Can always change appointment stato and edit treatments regardless of current stato.
 - **Read-Only Mode:** When active, disables treatment instance editing (add/edit/delete), displays "Sola lettura" badge, and hides action buttons.
-- **Treatment Instance Validation:** All treatment instances require `zona`, `step`, `operatoreId`, `durata`, `prezzo` fields (enforced by schema validation to prevent database constraint violations).
+- **Operator Assignment Workflow:**
+  - Treatment instances can be added WITHOUT assigning an operator (`operatoreId` is nullable in database)
+  - Operator assignment occurs at appointment closure via dedicated dialog
+  - On closure, the selected operator is assigned to ALL treatment instances of that appointment via `POST /api/appuntamenti/:id/chiudi` endpoint
+  - Backend validates that `operatoreId` is provided when closing (returns 400 if missing)
+  - Frontend disables closure confirmation button until operator is selected
+- **Treatment Instance Validation:** Treatment instances require `zona`, `step`, `durata`, `prezzo` fields when created. The `operatoreId` field is nullable and gets assigned at appointment closure.
 
 ## External Dependencies
 
