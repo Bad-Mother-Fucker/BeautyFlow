@@ -284,7 +284,7 @@ const appuntamentoFormSchema = z.object({
   clienteId: z.number().min(1, "Seleziona un cliente"),
   operatoreId: z.number().nullable().optional(),
   cabina: z.number().min(1).max(4).nullable().optional(),
-  trattamentoId: z.number().nullable().optional(),
+  // Note: treatment instances are managed separately via /api/appuntamenti-trattamenti
   data: z.date(),
   ora: z.string().regex(/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, "Formato ora non valido (HH:mm)"),
   presenza: z.boolean().nullable(),
@@ -323,7 +323,6 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
       clienteId: 0,
       operatoreId: null,
       cabina: null,
-      trattamentoId: null,
       data: new Date(),
       ora: "09:00",
       presenza: null,
@@ -341,7 +340,7 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
 
   const createMutation = useMutation({
     mutationFn: async (data: AppuntamentoFormData) => {
-      const { data: dateValue, ora, trattamentoId, ...rest } = data;
+      const { data: dateValue, ora, ...rest } = data;
       const [hours, minutes] = ora.split(":").map(Number);
       const dataOra = set(dateValue, { hours, minutes, seconds: 0, milliseconds: 0 });
 
@@ -368,12 +367,8 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
       const response = await apiRequest("POST", "/api/appuntamenti", payload);
       const createdAppuntamento = await response.json();
 
-      if (trattamentoId !== null) {
-        await apiRequest("POST", "/api/appuntamenti-trattamenti", {
-          appuntamentoId: createdAppuntamento.id,
-          trattamentoId: trattamentoId,
-        });
-      }
+      // Note: Treatment instances are added separately via POST /api/appuntamenti-trattamenti
+      // with fields: appuntamentoId, trattamentoId, zona, step, operatoreId, durata, prezzo, joule, impulsi
 
       return createdAppuntamento;
     },
@@ -504,36 +499,13 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="trattamentoId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Trattamento</FormLabel>
-                    <Select
-                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
-                      value={field.value?.toString() || undefined}
-                    >
-                      <FormControl>
-                        <SelectTrigger data-testid="select-trattamento">
-                          <SelectValue placeholder="Seleziona trattamento" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {trattamenti?.map((trattamento) => (
-                          <SelectItem
-                            key={trattamento.id}
-                            value={trattamento.id.toString()}
-                          >
-                            {trattamento.categoria} - {trattamento.tipo} (Step {trattamento.step})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {/* Treatment instances section - managed separately after appointment creation */}
+              <div className="border rounded-lg p-4 bg-muted/20">
+                <p className="text-sm text-muted-foreground">
+                  <strong>Nota:</strong> I trattamenti vengono aggiunti come istanze separate dopo la creazione dell'appuntamento.
+                  Usa la nuova interfaccia dettaglio appuntamento per aggiungere/modificare trattamenti con versioni, step, zona, durata e prezzo.
+                </p>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
