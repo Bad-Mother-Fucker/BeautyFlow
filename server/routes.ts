@@ -412,6 +412,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/appuntamenti/:id/stato", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { stato } = req.body;
+      
+      if (!['in_attesa', 'chiuso', 'rinviato', 'annullato'].includes(stato)) {
+        return res.status(400).json({ message: "Invalid stato value" });
+      }
+      
+      const appuntamento = await storage.updateAppuntamentoStato(id, stato);
+      res.json(appuntamento);
+    } catch (error) {
+      console.error("Error updating appuntamento stato:", error);
+      res.status(500).json({ message: "Failed to update appuntamento stato" });
+    }
+  });
+
   app.get("/api/appuntamenti/:id/details", isAuthenticated, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
