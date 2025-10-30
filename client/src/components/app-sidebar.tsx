@@ -50,12 +50,12 @@ const navigationItems = [
     title: "Gestione Clienti",
     items: [
       {
-        title: "Opportunity Lead",
+        title: "Lead",
         url: "/opportunity-lead",
         icon: TrendingUp,
       },
       {
-        title: "Opportunity Customer",
+        title: "Prebooking",
         url: "/opportunity-customer",
         icon: TrendingUp,
       },
