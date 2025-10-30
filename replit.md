@@ -178,3 +178,87 @@ Core entities include:
 **Database Migrations:**
 - Schema changes managed through `drizzle-kit push`
 - Migrations stored in `/migrations` directory
+
+## Database Quota Management
+
+### Overview
+Replit PostgreSQL databases have a **10 GiB storage quota limit**. This application implements proactive monitoring and cleanup strategies to prevent quota exhaustion, which would render the database unreachable.
+
+### Historical Context
+- **October 30, 2025**: Original database reached 10 GiB quota limit and became unreachable
+- Database was recreated from scratch, restoring full 10 GiB quota
+- Implemented quota management strategy to prevent future occurrences
+
+### Monitoring Tools
+
+**Database Statistics Endpoint:**
+- **Endpoint**: `GET /api/admin/db-stats` (requires authentication)
+- **Response**:
+  ```json
+  {
+    "sizeMB": 42.35,
+    "totalRecords": 1234,
+    "tableBreakdown": [
+      { "table": "users", "records": 18 },
+      { "table": "sessions", "records": 17 },
+      { "table": "clienti", "records": 5 }
+    ],
+    "maxSize": "10 GiB",
+    "warningThreshold": "7 GiB",
+    "message": "Database size is healthy."
+  }
+  ```
+- **Warning Threshold**: Alert when database exceeds 7000 MB (7 GiB)
+- **Implementation**: See `storage.getDatabaseStats()` in `server/storage.ts`
+
+### Cleanup Tools
+
+**Manual Cleanup Script:**
+- **Location**: `server/scripts/cleanup-db.ts`
+- **Usage**:
+  ```bash
+  # Clean old test data (keeps recent records)
+  tsx server/scripts/cleanup-db.ts
+  
+  # Nuclear option: clear all data except users/sessions
+  tsx server/scripts/cleanup-db.ts --all
+  ```
+- **What it cleans**:
+  - Old appointments (>90 days)
+  - Old opportunity leads (>180 days, closed status)
+  - Old daily reports (>365 days)
+  - Old sessions (expired)
+  - Option to clear all transactional data while preserving auth
+
+**Seed Data Script:**
+- **Location**: `server/scripts/seed-minimal.ts`
+- **Purpose**: Inserts minimal test data (1-2 records per table)
+- **Strategy**: Quota-conscious approach to avoid wasteful data generation
+- **Usage**: `tsx server/scripts/seed-minimal.ts`
+
+### Best Practices
+
+1. **Monitor Regularly**: Check `/api/admin/db-stats` to track database growth
+2. **Minimal Seed Data**: Use `seed-minimal.ts` instead of generating thousands of test records
+3. **Periodic Cleanup**: Run cleanup script when database approaches 7 GiB warning threshold
+4. **Session Management**: PostgreSQL session store auto-expires sessions after 7 days
+5. **Test Data Hygiene**: Delete old test data before generating new test datasets
+
+### Recovery Procedure
+
+If database reaches quota limit again:
+1. Database becomes unreachable (cannot connect)
+2. Delete database using Replit Database tool
+3. Create new PostgreSQL database (gets fresh 10 GiB quota)
+4. Run `npm run db:push -- --force` to sync schema
+5. Run `tsx server/scripts/seed-minimal.ts` to restore minimal seed data
+6. Restart workflow to reinitialize PostgreSQL session store
+
+### Session Store Behavior
+
+The application uses PostgreSQL for session persistence:
+- **Session Table**: `sessions` (managed by connect-pg-simple)
+- **TTL**: 7 days (604,800,000 ms)
+- **Auto-cleanup**: Expired sessions are periodically purged
+- **Table Creation**: Handled by schema (not by connect-pg-simple)
+- **Critical**: Server logs should show `[SESSION] Using PostgreSQL session store` on startup

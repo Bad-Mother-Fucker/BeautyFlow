@@ -1,6 +1,6 @@
 import { db } from '../db';
 import * as schema from '../../shared/schema';
-import { sql } from 'drizzle-orm';
+import { sql, lt, and, eq, inArray } from 'drizzle-orm';
 
 async function cleanupDatabase(options: { all?: boolean; daysOld?: number } = {}) {
   console.log('🧹 Starting database cleanup...\n');
@@ -33,51 +33,160 @@ async function cleanupDatabase(options: { all?: boolean; daysOld?: number } = {}
     console.log(`   Opportunity Customer: ${counts[9][0].count}\n`);
 
     if (options.all) {
-      console.log('⚠️  Deleting ALL data (keeping schema)...\n');
+      console.log('⚠️  NUCLEAR OPTION: Deleting ALL data (keeping users/sessions)...\n');
       
       // Delete in correct order to respect foreign key constraints
       await db.delete(schema.acquistiPromozioni);
       await db.delete(schema.purchaseItems);
       await db.delete(schema.acquisti);
+      console.log('  ✓ Purchases cleared');
+      
       await db.delete(schema.appuntamentiTrattamenti);
       await db.delete(schema.appuntamenti);
+      console.log('  ✓ Appointments cleared');
+      
       await db.delete(schema.opportunityCustomer);
       await db.delete(schema.opportunityLead);
+      console.log('  ✓ Opportunities cleared');
+      
       await db.delete(schema.clientiTag);
       await db.delete(schema.clientiPromozioni);
       await db.delete(schema.clienti);
       await db.delete(schema.contatti);
+      console.log('  ✓ Clients and contacts cleared');
+      
       await db.delete(schema.trattamentiProdotti);
       await db.delete(schema.trattamenti);
+      console.log('  ✓ Treatments cleared');
+      
       await db.delete(schema.promozioni);
+      console.log('  ✓ Promotions cleared');
+      
       await db.delete(schema.ordiniProdottiItem);
       await db.delete(schema.ordiniProdotti);
       await db.delete(schema.prodotti);
+      console.log('  ✓ Products and orders cleared');
+      
       await db.delete(schema.spese);
       await db.delete(schema.reportMensile);
       await db.delete(schema.reportGiornaliero);
+      console.log('  ✓ Reports and expenses cleared');
+      
       await db.delete(schema.tag);
       await db.delete(schema.apiKeys);
-      // Keep users and sessions for auth
+      console.log('  ✓ Tags and API keys cleared');
       
-      console.log('✅ All data deleted successfully!\n');
+      console.log('\n✅ All transactional data deleted successfully!');
+      console.log('✓ Users and sessions preserved for authentication\n');
       
-      // Run VACUUM to reclaim space
-      console.log('🗑️  Running VACUUM to reclaim disk space...');
-      await db.execute(sql`VACUUM FULL`);
-      console.log('✅ Database optimized!\n');
-    } else if (options.daysOld) {
-      console.log(`⚠️  Deleting data older than ${options.daysOld} days...\n`);
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - options.daysOld);
-      
-      // This would require date filtering logic for each table
-      console.log('⚠️  Age-based cleanup not fully implemented yet.');
-      console.log('   Use --all flag to delete all data.\n');
+      // Run ANALYZE instead of VACUUM FULL (doesn't require superuser)
+      console.log('🔧 Running ANALYZE to update statistics...');
+      await db.execute(sql`ANALYZE`);
+      console.log('✅ Database statistics updated');
+      console.log('💡 Note: Space reclamation happens automatically via autovacuum\n');
     } else {
-      console.log('ℹ️  No action taken. Use:');
-      console.log('   npm run cleanup:db -- --all          (delete all data)');
-      console.log('   npm run cleanup:db -- --days=30      (delete data >30 days old)\n');
+      console.log('🔍 Selective cleanup: Removing old test data');
+      console.log('Strategy: Keep recent records, remove old stale data\n');
+      
+      let totalDeleted = 0;
+      
+      // Clean old appointments (>90 days) and their dependencies
+      try {
+        const ninetyDaysAgo = new Date();
+        ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+        
+        // First, find old appointments
+        const oldAppointments = await db
+          .select({ id: schema.appuntamenti.id })
+          .from(schema.appuntamenti)
+          .where(lt(schema.appuntamenti.dataOra, ninetyDaysAgo));
+        
+        if (oldAppointments.length > 0) {
+          const oldAppIds = oldAppointments.map(a => a.id);
+          
+          // Delete junction table entries first using Drizzle query builder
+          const deletedJunctions = await db
+            .delete(schema.appuntamentiTrattamenti)
+            .where(inArray(schema.appuntamentiTrattamenti.appuntamentoId, oldAppIds));
+          
+          // Then delete the appointments
+          const deletedApps = await db
+            .delete(schema.appuntamenti)
+            .where(lt(schema.appuntamenti.dataOra, ninetyDaysAgo))
+            .returning({ id: schema.appuntamenti.id });
+          
+          console.log(`  ✓ Deleted ${deletedApps.length} old appointments and their dependencies (>90 days)`);
+          totalDeleted += deletedApps.length;
+        } else {
+          console.log(`  ✓ No old appointments to delete (>90 days)`);
+        }
+      } catch (error) {
+        console.error(`  ✗ Failed to delete old appointments:`, error);
+      }
+      
+      // Clean old closed opportunity leads (>180 days)
+      try {
+        const oneEightyDaysAgo = new Date();
+        oneEightyDaysAgo.setDate(oneEightyDaysAgo.getDate() - 180);
+        
+        const oldLeads = await db
+          .delete(schema.opportunityLead)
+          .where(
+            and(
+              lt(schema.opportunityLead.createdAt, oneEightyDaysAgo),
+              eq(schema.opportunityLead.stato, "chiusa_persa")
+            )
+          )
+          .returning({ id: schema.opportunityLead.id });
+        
+        console.log(`  ✓ Deleted ${oldLeads.length} old closed leads (>180 days)`);
+        totalDeleted += oldLeads.length;
+      } catch (error) {
+        console.error(`  ✗ Failed to delete old leads:`, error);
+      }
+      
+      // Clean old daily reports (>365 days)
+      try {
+        const oneYearAgo = new Date();
+        oneYearAgo.setDate(oneYearAgo.getDate() - 365);
+        
+        const oldReports = await db
+          .delete(schema.reportGiornaliero)
+          .where(lt(schema.reportGiornaliero.data, oneYearAgo.toISOString().split('T')[0]))
+          .returning({ id: schema.reportGiornaliero.id });
+        
+        console.log(`  ✓ Deleted ${oldReports.length} old daily reports (>365 days)`);
+        totalDeleted += oldReports.length;
+      } catch (error) {
+        console.error(`  ✗ Failed to delete old reports:`, error);
+      }
+      
+      // Clean expired sessions
+      try {
+        const expiredSessions = await db.execute(
+          sql`DELETE FROM sessions WHERE expire < NOW()`
+        );
+        const sessionCount = (expiredSessions as any).rowCount || 0;
+        console.log(`  ✓ Deleted ${sessionCount} expired sessions`);
+        totalDeleted += sessionCount;
+      } catch (error) {
+        console.error(`  ✗ Failed to delete expired sessions:`, error);
+      }
+      
+      console.log(`\n✅ Selective cleanup complete: ${totalDeleted} records removed`);
+      
+      if (totalDeleted === 0) {
+        console.log('💡 No old data found. Database is clean!');
+      }
+      
+      // Run ANALYZE to update statistics
+      console.log('\n🔧 Running ANALYZE to update statistics...');
+      try {
+        await db.execute(sql`ANALYZE`);
+        console.log('✅ Database statistics updated\n');
+      } catch (error) {
+        console.error('⚠️  ANALYZE failed:', error);
+      }
     }
 
     console.log('🎉 Cleanup completed!');
