@@ -516,35 +516,37 @@ export default function AppuntamentoDetailPage() {
 
       {/* Dialog Rinvio Appuntamento */}
       <Dialog open={isRinviaDialogOpen} onOpenChange={setIsRinviaDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Rinvia Appuntamento</DialogTitle>
+            <DialogTitle className="font-heading text-2xl">Rinvia Appuntamento</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
+          <div className="space-y-6 py-4">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Seleziona la nuova data e ora. Verrà creata una copia esatta dell'appuntamento con tutti i trattamenti, e lo stato di questo appuntamento diventerà "rinviato".
             </p>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Nuova Data *</label>
+                <label className="text-sm font-medium text-foreground">Nuova Data *</label>
                 <Input
                   type="date"
                   value={rinvioData}
                   onChange={(e) => setRinvioData(e.target.value)}
                   data-testid="input-rinvio-data"
+                  className="h-10"
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Nuova Ora *</label>
+                <label className="text-sm font-medium text-foreground">Nuova Ora *</label>
                 <Input
                   type="time"
                   value={rinvioOra}
                   onChange={(e) => setRinvioOra(e.target.value)}
                   data-testid="input-rinvio-ora"
+                  className="h-10"
                 />
               </div>
             </div>
-            <div className="flex gap-3 justify-end pt-4">
+            <div className="flex gap-3 justify-end pt-2 border-t">
               <Button type="button" variant="outline" onClick={() => setIsRinviaDialogOpen(false)}>
                 Annulla
               </Button>
