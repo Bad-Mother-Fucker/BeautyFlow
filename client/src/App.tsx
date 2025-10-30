@@ -17,6 +17,7 @@ import OpportunityCustomerPage from "@/pages/opportunity-customer";
 import ClientiPage from "@/pages/clienti";
 import ClienteDetailPage from "@/pages/cliente-detail";
 import AppuntamentiPage from "@/pages/appuntamenti";
+import AppuntamentoDetailPage from "@/pages/appuntamento-detail";
 import ProdottiPage from "@/pages/prodotti";
 import TrattamentiPage from "@/pages/trattamenti";
 import PromozioniPage from "@/pages/promozioni";
@@ -44,6 +45,7 @@ function Router() {
           <Route path="/clienti" component={ClientiPage} />
           <Route path="/clienti/:id" component={ClienteDetailPage} />
           <Route path="/appuntamenti" component={AppuntamentiPage} />
+          <Route path="/appuntamenti/:id" component={AppuntamentoDetailPage} />
           <Route path="/trattamenti" component={TrattamentiPage} />
           <Route path="/prodotti" component={ProdottiPage} />
           <Route path="/promozioni" component={PromozioniPage} />

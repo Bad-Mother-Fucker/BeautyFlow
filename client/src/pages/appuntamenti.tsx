@@ -303,6 +303,7 @@ type AppuntamentoFormData = z.infer<typeof appuntamentoFormSchema>;
 
 function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [, navigate] = useLocation();
   const { toast } = useToast();
 
   const { data: clienti } = useQuery<Cliente[]>({
@@ -372,14 +373,16 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
 
       return createdAppuntamento;
     },
-    onSuccess: () => {
+    onSuccess: (createdAppuntamento) => {
       queryClient.invalidateQueries({ queryKey: ["/api/appuntamenti"] });
       toast({
         title: "Appuntamento creato",
-        description: "L'appuntamento è stato creato con successo.",
+        description: "Reindirizzamento al dettaglio per aggiungere i trattamenti...",
       });
       form.reset();
       setOpen(false);
+      // Redirect to detail page to add treatment instances
+      navigate(`/appuntamenti/${createdAppuntamento.id}`);
     },
     onError: (error: Error) => {
       console.error("Error creating appuntamento:", error);

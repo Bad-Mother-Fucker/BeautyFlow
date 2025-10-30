@@ -569,30 +569,40 @@ export const ordiniProdottiItemRelations = relations(ordiniProdottiItem, ({ one 
 // ZOD SCHEMAS FOR VALIDATION
 // ============================================
 
-export const insertOperatoreSchema = createInsertSchema(operatori).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertContattoSchema = createInsertSchema(contatti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertClienteSchema = createInsertSchema(clienti).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOperatoreSchema = createInsertSchema(operatori, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertContattoSchema = createInsertSchema(contatti, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertClienteSchema = createInsertSchema(clienti, {}).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertTrattamentoSchema = z.object({
   nome: z.string().min(1, "Nome richiesto"),
   descrizione: z.string().nullable().optional(),
   tipo: z.string().min(1, "Tipo richiesto"),
   versioni: z.record(z.string(), z.number()),
 });
-export const insertProdottoSchema = createInsertSchema(prodotti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertPromozioneSchema = createInsertSchema(promozioni).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertTagSchema = createInsertSchema(tag).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertOpportunityLeadSchema = createInsertSchema(opportunityLead).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertOpportunityCustomerSchema = createInsertSchema(opportunityCustomer).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertAppuntamentoSchema = createInsertSchema(appuntamenti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertAppuntamentoTrattamentoSchema = createInsertSchema(appuntamentiTrattamenti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertAcquistoSchema = createInsertSchema(acquisti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertPurchaseItemSchema = createInsertSchema(purchaseItems).omit({ id: true, createdAt: true });
-export const insertSpesaSchema = createInsertSchema(spese).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertReportGiornalieroSchema = createInsertSchema(reportGiornaliero).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertReportMensileSchema = createInsertSchema(reportMensile).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertOrdineProdottiSchema = createInsertSchema(ordiniProdotti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertOrdineItemSchema = createInsertSchema(ordiniProdottiItem).omit({ id: true, createdAt: true });
-export const insertApiKeySchema = createInsertSchema(apiKeys).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertProdottoSchema = createInsertSchema(prodotti, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPromozioneSchema = createInsertSchema(promozioni, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertTagSchema = createInsertSchema(tag, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOpportunityLeadSchema = createInsertSchema(opportunityLead, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOpportunityCustomerSchema = createInsertSchema(opportunityCustomer, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAppuntamentoSchema = createInsertSchema(appuntamenti, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAppuntamentoTrattamentoSchema = z.object({
+  appuntamentoId: z.number(),
+  trattamentoId: z.number(),
+  zona: z.string().nullable().optional(),
+  step: z.number().nullable().optional(),
+  operatoreId: z.number().nullable().optional(),
+  durata: z.number().nullable().optional(),
+  prezzo: z.string(),
+  joule: z.number().nullable().optional(),
+  impulsi: z.number().nullable().optional(),
+});
+export const insertAcquistoSchema = createInsertSchema(acquisti, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertPurchaseItemSchema = createInsertSchema(purchaseItems, {}).omit({ id: true, createdAt: true });
+export const insertSpesaSchema = createInsertSchema(spese, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertReportGiornalieroSchema = createInsertSchema(reportGiornaliero, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertReportMensileSchema = createInsertSchema(reportMensile, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOrdineProdottiSchema = createInsertSchema(ordiniProdotti, {}).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertOrdineItemSchema = createInsertSchema(ordiniProdottiItem, {}).omit({ id: true, createdAt: true });
+export const insertApiKeySchema = createInsertSchema(apiKeys, {}).omit({ id: true, createdAt: true, updatedAt: true });
 
 // TypeScript types
 export type Operatore = typeof operatori.$inferSelect;
