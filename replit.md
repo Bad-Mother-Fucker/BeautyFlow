@@ -17,6 +17,7 @@ Preferred communication style: Simple, everyday language.
 ### Backend Architecture
 - **Server:** Express.js with TypeScript (ESM mode), following RESTful API design.
 - **Authentication:** Replit Auth (OpenID Connect) via Passport.js, with express-session and a PostgreSQL session store. Includes API key authentication for public endpoints.
+- **Role Management:** User roles are persisted from OIDC claims during login. The `upsertUser` function in `server/replitAuth.ts` saves the `role` claim to the database (defaults to "operatrice" if not provided). All authorization checks retrieve the user role from the database via `storage.getUser()` rather than from session claims, ensuring consistency.
 - **Database Layer:** Drizzle ORM for type-safe operations, schema-first approach with shared schema definitions via `@shared/schema`. Migrations managed by drizzle-kit.
 - **Data Access:** Centralized storage layer (`server/storage.ts`) for CRUD operations with type-safe Drizzle queries.
 
