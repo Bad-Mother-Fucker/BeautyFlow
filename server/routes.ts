@@ -11,6 +11,7 @@ import {
   insertOperatoreSchema,
   insertClienteSchema,
   insertTrattamentoSchema,
+  insertAppuntamentoTrattamentoSchema,
   insertProdottoSchema,
   insertPromozioneSchema,
   insertTagSchema,
@@ -411,17 +412,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================
+  // AppuntamentiTrattamenti (Treatment Instances) Routes
+  // ============================================
+
   app.post("/api/appuntamenti-trattamenti", isAuthenticated, async (req, res) => {
     try {
-      const { appuntamentoId, trattamentoId } = req.body;
-      if (!appuntamentoId || !trattamentoId) {
-        return res.status(400).json({ message: "appuntamentoId and trattamentoId are required" });
-      }
-      await storage.createAppuntamentoTrattamento(appuntamentoId, trattamentoId);
-      res.status(201).json({ message: "Relation created successfully" });
+      const validatedData = insertAppuntamentoTrattamentoSchema.parse(req.body);
+      const istanza = await storage.createAppuntamentoTrattamento(validatedData);
+      res.status(201).json(istanza);
     } catch (error) {
-      console.error("Error creating appuntamento-trattamento relation:", error);
-      res.status(500).json({ message: "Failed to create relation" });
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error creating treatment instance:", error);
+      res.status(500).json({ message: "Failed to create treatment instance" });
+    }
+  });
+
+  app.get("/api/appuntamenti/:appuntamentoId/trattamenti", isAuthenticated, async (req, res) => {
+    try {
+      const appuntamentoId = parseInt(req.params.appuntamentoId);
+      const istanze = await storage.getAppuntamentiTrattamenti(appuntamentoId);
+      res.json(istanze);
+    } catch (error) {
+      console.error("Error fetching treatment instances:", error);
+      res.status(500).json({ message: "Failed to fetch treatment instances" });
+    }
+  });
+
+  app.put("/api/appuntamenti-trattamenti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = insertAppuntamentoTrattamentoSchema.partial().parse(req.body);
+      const istanza = await storage.updateAppuntamentoTrattamento(id, validatedData);
+      res.json(istanza);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      console.error("Error updating treatment instance:", error);
+      res.status(500).json({ message: "Failed to update treatment instance" });
+    }
+  });
+
+  app.delete("/api/appuntamenti-trattamenti/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteAppuntamentoTrattamento(id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting treatment instance:", error);
+      res.status(500).json({ message: "Failed to delete treatment instance" });
     }
   });
 

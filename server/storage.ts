@@ -64,6 +64,8 @@ import {
   type ApiKey,
   type InsertApiKey,
   type OpportunityLeadWithDetails,
+  type AppuntamentoTrattamento,
+  type InsertAppuntamentoTrattamento,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, gte, lte, desc, sql } from "drizzle-orm";
@@ -118,15 +120,19 @@ export interface IStorage {
   updateAppuntamento(id: number, data: Partial<InsertAppuntamento>): Promise<Appuntamento>;
   deleteAppuntamento(id: number): Promise<void>;
 
-  // Appuntamenti-Trattamenti (many-to-many relation)
-  createAppuntamentoTrattamento(appuntamentoId: number, trattamentoId: number): Promise<void>;
-
-  // Trattamenti
+  // Trattamenti (Catalog - managed by gestore)
   createTrattamento(data: InsertTrattamento): Promise<Trattamento>;
   getTrattamenti(): Promise<Trattamento[]>;
   getTrattamento(id: number): Promise<Trattamento | undefined>;
   updateTrattamento(id: number, data: Partial<InsertTrattamento>): Promise<Trattamento>;
   deleteTrattamento(id: number): Promise<void>;
+
+  // AppuntamentiTrattamenti (Treatment Instances - created by operatrice)
+  createAppuntamentoTrattamento(data: InsertAppuntamentoTrattamento): Promise<AppuntamentoTrattamento>;
+  getAppuntamentiTrattamenti(appuntamentoId: number): Promise<AppuntamentoTrattamento[]>;
+  getAppuntamentoTrattamento(id: number): Promise<AppuntamentoTrattamento | undefined>;
+  updateAppuntamentoTrattamento(id: number, data: Partial<InsertAppuntamentoTrattamento>): Promise<AppuntamentoTrattamento>;
+  deleteAppuntamentoTrattamento(id: number): Promise<void>;
 
   // Prodotti
   createProdotto(data: InsertProdotto): Promise<Prodotto>;
@@ -742,18 +748,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // ============================================
-  // Appuntamenti-Trattamenti (many-to-many relation)
-  // ============================================
-
-  async createAppuntamentoTrattamento(appuntamentoId: number, trattamentoId: number): Promise<void> {
-    await db.insert(appuntamentiTrattamenti).values({
-      appuntamentoId,
-      trattamentoId,
-    });
-  }
-
-  // ============================================
-  // Trattamenti
+  // Trattamenti (Catalog)
   // ============================================
 
   async createTrattamento(data: InsertTrattamento): Promise<Trattamento> {
@@ -781,6 +776,44 @@ export class DatabaseStorage implements IStorage {
 
   async deleteTrattamento(id: number): Promise<void> {
     await db.delete(trattamenti).where(eq(trattamenti.id, id));
+  }
+
+  // ============================================
+  // AppuntamentiTrattamenti (Treatment Instances)
+  // ============================================
+
+  async createAppuntamentoTrattamento(data: InsertAppuntamentoTrattamento): Promise<AppuntamentoTrattamento> {
+    const [istanza] = await db.insert(appuntamentiTrattamenti).values(data).returning();
+    return istanza;
+  }
+
+  async getAppuntamentiTrattamenti(appuntamentoId: number): Promise<AppuntamentoTrattamento[]> {
+    return await db
+      .select()
+      .from(appuntamentiTrattamenti)
+      .where(eq(appuntamentiTrattamenti.appuntamentoId, appuntamentoId))
+      .orderBy(desc(appuntamentiTrattamenti.id));
+  }
+
+  async getAppuntamentoTrattamento(id: number): Promise<AppuntamentoTrattamento | undefined> {
+    const [istanza] = await db
+      .select()
+      .from(appuntamentiTrattamenti)
+      .where(eq(appuntamentiTrattamenti.id, id));
+    return istanza;
+  }
+
+  async updateAppuntamentoTrattamento(id: number, data: Partial<InsertAppuntamentoTrattamento>): Promise<AppuntamentoTrattamento> {
+    const [istanza] = await db
+      .update(appuntamentiTrattamenti)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(appuntamentiTrattamenti.id, id))
+      .returning();
+    return istanza;
+  }
+
+  async deleteAppuntamentoTrattamento(id: number): Promise<void> {
+    await db.delete(appuntamentiTrattamenti).where(eq(appuntamentiTrattamenti.id, id));
   }
 
   // ============================================

@@ -59,11 +59,6 @@ export const tipoProdottoEnum = pgEnum('tipo_prodotto', ['retail', 'cabina', 'al
 export const statoOrdineEnum = pgEnum('stato_ordine', ['in_corso', 'ricevuto', 'annullato']);
 export const categoriaTagEnum = pgEnum('categoria_tag', ['cliente', 'prodotto', 'trattamento']);
 
-// Enums for Trattamento
-export const categoriaTrattamentoEnum = pgEnum('categoria_trattamento', ['Proskin', 'Fusion']);
-export const tipoTrattamentoEnum = pgEnum('tipo_trattamento', ['Laser', 'Luce Pulsata', 'ProskinPro', 'Proskin Basic', 'ProSkin Complete']);
-export const statoTrattamentoEnum = pgEnum('stato_trattamento', ['ok', 'rinviato', 'annullato']);
-
 // ============================================
 // CORE ENTITIES
 // ============================================
@@ -105,19 +100,13 @@ export const clienti = pgTable("clienti", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// Trattamenti (Treatment Sessions with technical parameters)
+// Trattamenti (Treatment Catalog - services offered by the center)
 export const trattamenti = pgTable("trattamenti", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  categoria: categoriaTrattamentoEnum("categoria").notNull(), // Proskin or Fusion
-  zona: varchar("zona", { length: 255 }), // Required only for Fusion
-  tipo: tipoTrattamentoEnum("tipo").notNull(), // Treatment type
-  step: integer("step").notNull(), // Treatment step/session number
-  operatoreId: integer("operatore_id").references(() => operatori.id).notNull(), // Operator performing treatment
-  joule: integer("joule").notNull(), // Energy level
-  impulsi: integer("impulsi").notNull(), // Number of pulses
-  prezzo: decimal("prezzo", { precision: 10, scale: 2 }).notNull(),
-  stato: statoTrattamentoEnum("stato").notNull().default('ok'), // ok/rinviato/annullato
-  note: text("note"),
+  nome: varchar("nome", { length: 255 }).notNull(), // e.g., "Proskin", "Epilazione Laser"
+  descrizione: text("descrizione"),
+  tipo: varchar("tipo", { length: 100 }).notNull(), // e.g., "pulizia_viso", "epilazione", "laser"
+  versioni: jsonb("versioni").notNull(), // {Basic: 25.00, Pro: 40.00} or {Braccia: 48.00, Petto: 39.00}
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -350,16 +339,27 @@ export const clientiTag = pgTable("clienti_tag", {
   },
 }));
 
-// Appuntamenti-Trattamenti N:M
+// Appuntamenti-Trattamenti (Treatment Instances - actual treatments performed)
 export const appuntamentiTrattamenti = pgTable("appuntamenti_trattamenti", {
+  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
   appuntamentoId: integer("appuntamento_id").references(() => appuntamenti.id).notNull(),
   trattamentoId: integer("trattamento_id").references(() => trattamenti.id).notNull(),
-}, (table) => ({
-  pk: {
-    name: "appuntamenti_trattamenti_pk",
-    columns: [table.appuntamentoId, table.trattamentoId],
-  },
-}));
+  
+  // Instance-specific fields (filled by operatrice during appointment creation)
+  zona: varchar("zona", { length: 255 }).notNull(), // Selected version/zone from trattamento.versioni
+  step: integer("step").notNull(), // Treatment step/session number for this client
+  operatoreId: integer("operatore_id").references(() => operatori.id).notNull(), // Operator performing treatment
+  durata: integer("durata").notNull(), // Duration in minutes for this instance
+  prezzo: decimal("prezzo", { precision: 10, scale: 2 }).notNull(), // Price (standard or manually entered)
+  
+  // Post-appointment fields (filled after appointment closure)
+  joule: integer("joule"), // Energy level (required only for laser/IPL)
+  impulsi: integer("impulsi"), // Number of pulses (required only for laser/IPL)
+  
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
 
 // Trattamenti-Prodotti N:M (products needed for services)
 export const trattamentiProdotti = pgTable("trattamenti_prodotti", {
@@ -431,9 +431,24 @@ export const clientiRelations = relations(clienti, ({ one, many }) => ({
 }));
 
 export const trattamentiRelations = relations(trattamenti, ({ many }) => ({
-  appuntamenti: many(appuntamentiTrattamenti),
+  istanze: many(appuntamentiTrattamenti),
   prodottiNecessari: many(trattamentiProdotti),
   purchaseItems: many(purchaseItems),
+}));
+
+export const appuntamentiTrattamentiRelations = relations(appuntamentiTrattamenti, ({ one }) => ({
+  appuntamento: one(appuntamenti, {
+    fields: [appuntamentiTrattamenti.appuntamentoId],
+    references: [appuntamenti.id],
+  }),
+  trattamento: one(trattamenti, {
+    fields: [appuntamentiTrattamenti.trattamentoId],
+    references: [trattamenti.id],
+  }),
+  operatore: one(operatori, {
+    fields: [appuntamentiTrattamenti.operatoreId],
+    references: [operatori.id],
+  }),
 }));
 
 export const prodottiRelations = relations(prodotti, ({ many }) => ({
@@ -493,7 +508,7 @@ export const appuntamentiRelations = relations(appuntamenti, ({ one, many }) => 
     fields: [appuntamenti.promozioneId],
     references: [promozioni.id],
   }),
-  trattamenti: many(appuntamentiTrattamenti),
+  istanzeTrattamenti: many(appuntamentiTrattamenti),
 }));
 
 export const acquistiRelations = relations(acquisti, ({ one, many }) => ({
@@ -557,13 +572,16 @@ export const ordiniProdottiItemRelations = relations(ordiniProdottiItem, ({ one 
 export const insertOperatoreSchema = createInsertSchema(operatori).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertContattoSchema = createInsertSchema(contatti).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertClienteSchema = createInsertSchema(clienti).omit({ id: true, createdAt: true, updatedAt: true });
-export const insertTrattamentoSchema = createInsertSchema(trattamenti).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertTrattamentoSchema = createInsertSchema(trattamenti, {
+  versioni: z.record(z.string(), z.number()),
+}).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertProdottoSchema = createInsertSchema(prodotti).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertPromozioneSchema = createInsertSchema(promozioni).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertTagSchema = createInsertSchema(tag).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOpportunityLeadSchema = createInsertSchema(opportunityLead).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertOpportunityCustomerSchema = createInsertSchema(opportunityCustomer).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAppuntamentoSchema = createInsertSchema(appuntamenti).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertAppuntamentoTrattamentoSchema = createInsertSchema(appuntamentiTrattamenti).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertAcquistoSchema = createInsertSchema(acquisti).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertPurchaseItemSchema = createInsertSchema(purchaseItems).omit({ id: true, createdAt: true });
 export const insertSpesaSchema = createInsertSchema(spese).omit({ id: true, createdAt: true, updatedAt: true });
@@ -582,6 +600,8 @@ export type Cliente = typeof clienti.$inferSelect;
 export type InsertCliente = z.infer<typeof insertClienteSchema>;
 export type Trattamento = typeof trattamenti.$inferSelect;
 export type InsertTrattamento = z.infer<typeof insertTrattamentoSchema>;
+export type AppuntamentoTrattamento = typeof appuntamentiTrattamenti.$inferSelect;
+export type InsertAppuntamentoTrattamento = z.infer<typeof insertAppuntamentoTrattamentoSchema>;
 export type Prodotto = typeof prodotti.$inferSelect;
 export type InsertProdotto = z.infer<typeof insertProdottoSchema>;
 export type Promozione = typeof promozioni.$inferSelect;
@@ -627,7 +647,11 @@ export type OpportunityLeadWithDetails = OpportunityLead & {
 
 export type AppuntamentoWithDetails = Appuntamento & {
   cliente?: Cliente & { contatto?: Contatto };
-  trattamenti?: Trattamento[];
+  operatore?: Operatore;
+  istanzeTrattamenti?: (AppuntamentoTrattamento & { 
+    trattamento?: Trattamento;
+    operatore?: Operatore;
+  })[];
   promozione?: Promozione;
 };
 

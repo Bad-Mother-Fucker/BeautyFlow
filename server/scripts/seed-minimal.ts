@@ -32,25 +32,29 @@ async function seedMinimalData() {
     });
     console.log('✅ Client created:', cliente.id);
 
-    // Insert 1 test treatment session
-    console.log('Creating treatment session...');
-    const trattamento = await storage.createTrattamento({
-      categoria: 'Proskin',
-      tipo: 'Laser',
-      step: 1,
-      operatoreId: operatore.id,
-      joule: 100,
-      impulsi: 500,
-      prezzo: '150.00',
-      stato: 'ok',
+    // Insert test treatment catalog entries
+    console.log('Creating treatment catalog entries...');
+    const trattamento1 = await storage.createTrattamento({
+      nome: 'Proskin Pulizia Viso',
+      descrizione: 'Trattamento di pulizia profonda del viso',
+      tipo: 'pulizia_viso',
+      versioni: { Basic: 25.00, Pro: 40.00 },
     });
-    console.log('✅ Treatment session created:', trattamento.id);
+    console.log('✅ Treatment 1 created:', trattamento1.id);
+
+    const trattamento2 = await storage.createTrattamento({
+      nome: 'Epilazione Laser',
+      descrizione: 'Epilazione laser a diodi',
+      tipo: 'epilazione',
+      versioni: { Braccia: 48.00, Petto: 39.00, Gambe: 65.00 },
+    });
+    console.log('✅ Treatment 2 created:', trattamento2.id);
 
     console.log('🎉 Minimal seed completed!');
     console.log(`   - 1 Operator: ${operatore.nome} ${operatore.cognome}`);
     console.log(`   - 1 Contact: ${contatto.nome} ${contatto.cognome}`);
     console.log(`   - 1 Client linked to contact (fototipo: ${cliente.fototipo})`);
-    console.log(`   - 1 Treatment session (${trattamento.categoria} - ${trattamento.tipo})`);
+    console.log(`   - 2 Treatment catalog entries (${trattamento1.nome}, ${trattamento2.nome})`);
   } catch (error) {
     console.error('❌ Seed failed:', error);
     throw error;
