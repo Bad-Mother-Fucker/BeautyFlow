@@ -412,7 +412,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/appuntamenti/:id/stato", isAuthenticated, async (req, res) => {
+  app.patch("/api/appuntamenti/:id/stato", isAuthenticated, async (req: any, res) => {
     try {
       const id = parseInt(req.params.id);
       const { stato } = req.body;
@@ -427,8 +427,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Appuntamento not found" });
       }
       
-      const user = req.user as any;
-      if (user.role === 'operatrice' && currentAppuntamento.stato !== 'aperto') {
+      // Get user role from database (not from req.user which contains OIDC claims)
+      const userId = req.user.claims.sub;
+      const currentUser = await storage.getUser(userId);
+      
+      if (currentUser?.role === 'operatrice' && currentAppuntamento.stato !== 'aperto') {
         return res.status(403).json({ 
           message: "Le operatrici possono cambiare lo stato solo se l'appuntamento è aperto" 
         });
