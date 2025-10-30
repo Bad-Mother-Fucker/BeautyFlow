@@ -244,15 +244,17 @@ export default function AppuntamentoDetailPage() {
               <Calendar className="w-8 h-8 text-primary" />
               Dettaglio Appuntamento
             </h1>
-            <p className="text-muted-foreground mt-1">
-              {format(dataOra, "PPP 'alle' HH:mm", { locale: it })}
-            </p>
+            <div className="flex items-center gap-3 mt-1">
+              <p className="text-muted-foreground">
+                {format(dataOra, "PPP 'alle' HH:mm", { locale: it })}
+              </p>
+              <Badge variant={appuntamento.stato === "chiuso" ? "default" : "secondary"} className="text-sm">
+                {appuntamento.stato || "aperto"}
+              </Badge>
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant={appuntamento.stato === "chiuso" ? "default" : "secondary"} className="text-sm">
-            {appuntamento.stato || "aperto"}
-          </Badge>
           <div className="flex items-center gap-2">
             {canChangeStatoWhenOpen && (
               <>
