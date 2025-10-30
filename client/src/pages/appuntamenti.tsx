@@ -90,6 +90,11 @@ export default function AppuntamentiPage() {
     enabled: isAuthenticated,
   });
 
+  const { data: currentUser } = useQuery<{ role: string }>({
+    queryKey: ["/api/auth/user"],
+    enabled: isAuthenticated,
+  });
+
   const cambiaStatoMutation = useMutation({
     mutationFn: async ({ id, stato }: { id: number; stato: string }) => {
       const response = await apiRequest("PATCH", `/api/appuntamenti/${id}/stato`, { stato });
@@ -300,55 +305,60 @@ export default function AppuntamentiPage() {
                         )}
                       </div>
                       
-                      <div className="absolute top-2 right-2">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
-                              className="h-8 w-8"
-                              data-testid={`appointment-${app.id}-actions`}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                cambiaStatoMutation.mutate({ id: app.id, stato: "chiuso" });
-                              }}
-                              data-testid={`appointment-${app.id}-close`}
-                            >
-                              <CheckCircle className="mr-2 h-4 w-4" />
-                              Chiudi
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                cambiaStatoMutation.mutate({ id: app.id, stato: "rinviato" });
-                              }}
-                              data-testid={`appointment-${app.id}-postpone`}
-                            >
-                              <RefreshCw className="mr-2 h-4 w-4" />
-                              Rinvia
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                cambiaStatoMutation.mutate({ id: app.id, stato: "annullato" });
-                              }}
-                              className="text-destructive focus:text-destructive"
-                              data-testid={`appointment-${app.id}-cancel`}
-                            >
-                              <X className="mr-2 h-4 w-4" />
-                              Annulla
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+                      {/* Show stato actions only if: gestore/amministratore OR (operatrice AND stato is 'aperto') */}
+                      {(currentUser?.role === 'gestore' || 
+                        currentUser?.role === 'amministratore' ||
+                        (currentUser?.role === 'operatrice' && app.stato === 'aperto')) && (
+                        <div className="absolute top-2 right-2">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button 
+                                variant="ghost" 
+                                size="icon" 
+                                className="h-8 w-8"
+                                data-testid={`appointment-${app.id}-actions`}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  cambiaStatoMutation.mutate({ id: app.id, stato: "chiuso" });
+                                }}
+                                data-testid={`appointment-${app.id}-close`}
+                              >
+                                <CheckCircle className="mr-2 h-4 w-4" />
+                                Chiudi
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  cambiaStatoMutation.mutate({ id: app.id, stato: "rinviato" });
+                                }}
+                                data-testid={`appointment-${app.id}-postpone`}
+                              >
+                                <RefreshCw className="mr-2 h-4 w-4" />
+                                Rinvia
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  cambiaStatoMutation.mutate({ id: app.id, stato: "annullato" });
+                                }}
+                                className="text-destructive focus:text-destructive"
+                                data-testid={`appointment-${app.id}-cancel`}
+                              >
+                                <X className="mr-2 h-4 w-4" />
+                                Annulla
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

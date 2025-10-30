@@ -129,6 +129,13 @@ export default function AppuntamentoDetailPage() {
 
   const canEdit = !isReadOnly;
 
+  // Check if user can change stato: operatrice can only change stato if appointment is 'aperto'
+  const canChangeStato = appuntamento && (
+    currentUser?.role === 'gestore' || 
+    currentUser?.role === 'amministratore' ||
+    (currentUser?.role === 'operatrice' && appuntamento.stato === 'aperto')
+  );
+
   // Calculate totals
   const durataTotale = istanze?.reduce((sum, ist) => sum + (ist.durata || 0), 0) || 0;
   const incassoTotale = istanze?.reduce((sum, ist) => sum + parseFloat(ist.prezzo || "0"), 0) || 0;
@@ -188,38 +195,40 @@ export default function AppuntamentoDetailPage() {
           <Badge variant={appuntamento.stato === "chiuso" ? "default" : "secondary"} className="text-sm">
             {appuntamento.stato || "aperto"}
           </Badge>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" data-testid="button-appointment-actions">
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => cambiaStatoMutation.mutate("chiuso")}
-                data-testid="button-close-appointment"
-              >
-                <CheckCircle className="mr-2 h-4 w-4" />
-                Chiudi
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => cambiaStatoMutation.mutate("rinviato")}
-                data-testid="button-postpone-appointment"
-              >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Rinvia
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => cambiaStatoMutation.mutate("annullato")}
-                className="text-destructive focus:text-destructive"
-                data-testid="button-cancel-appointment"
-              >
-                <X className="mr-2 h-4 w-4" />
-                Annulla
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {canChangeStato && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" data-testid="button-appointment-actions">
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={() => cambiaStatoMutation.mutate("chiuso")}
+                  data-testid="button-close-appointment"
+                >
+                  <CheckCircle className="mr-2 h-4 w-4" />
+                  Chiudi
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => cambiaStatoMutation.mutate("rinviato")}
+                  data-testid="button-postpone-appointment"
+                >
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  Rinvia
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => cambiaStatoMutation.mutate("annullato")}
+                  className="text-destructive focus:text-destructive"
+                  data-testid="button-cancel-appointment"
+                >
+                  <X className="mr-2 h-4 w-4" />
+                  Annulla
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 

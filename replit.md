@@ -36,7 +36,9 @@ Preferred communication style: Simple, everyday language.
 - **State Transitions:** Managed via PATCH `/api/appuntamenti/:id/stato` endpoint with automatic `presenza` updates:
   - `chiuso` → sets `presenza=true` (client attended)
   - `rinviato` / `annullato` → sets `presenza=false` (client did not attend)
-- **Role-Based Permissions:** Appointments in final states (`chiuso`, `rinviato`, `annullato`) become read-only for `operatrice` users but remain editable for `gestore` and `amministratore` roles.
+- **Role-Based Permissions:** 
+  - **Operatrice**: Can only change appointment stato when it is `aperto`. Appointments in states `chiuso`, `rinviato`, `annullato` are read-only (cannot change stato or edit treatments).
+  - **Gestore/Amministratore**: Can always change appointment stato and edit treatments regardless of current stato.
 - **Read-Only Mode:** When active, disables treatment instance editing (add/edit/delete), displays "Sola lettura" badge, and hides action buttons.
 - **Treatment Instance Validation:** All treatment instances require `zona`, `step`, `operatoreId`, `durata`, `prezzo` fields (enforced by schema validation to prevent database constraint violations).
 
