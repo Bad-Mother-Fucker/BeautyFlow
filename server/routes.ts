@@ -471,8 +471,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "nuovaData and nuovaOra are required" });
       }
       
-      // Combine date and time into a Date object
-      const nuovaDataOra = new Date(`${nuovaData}T${nuovaOra}`);
+      // Combine date and time into a Date object (ISO format without timezone conversion)
+      const nuovaDataOra = new Date(`${nuovaData}T${nuovaOra}:00.000Z`);
       
       const appuntamento = await storage.rinviaAppuntamento(id, nuovaDataOra);
       res.json(appuntamento);
