@@ -362,7 +362,7 @@ export default function AppuntamentoDetailPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle className="font-heading">Trattamenti</CardTitle>
-            {canEdit ? (
+            {appuntamento.stato === 'aperto' ? (
               <IstanzaDialog 
                 appuntamentoId={parseInt(id || "0")}
                 trattamenti={trattamenti || []}
