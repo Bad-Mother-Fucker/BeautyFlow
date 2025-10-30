@@ -191,8 +191,7 @@ export default function AppuntamentoDetailPage() {
   const canReopenAppuntamento = appuntamento && 
     ['chiuso', 'rinviato', 'annullato'].includes(appuntamento.stato) && (
       currentUser?.role === 'gestore' || 
-      currentUser?.role === 'amministratore' ||
-      currentUser?.role === 'operatrice'
+      currentUser?.role === 'amministratore'
     );
 
   // Calculate totals
