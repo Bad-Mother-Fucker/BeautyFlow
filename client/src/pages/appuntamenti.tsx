@@ -12,7 +12,11 @@ import {
   ChevronLeft, 
   ChevronRight,
   Clock,
-  User
+  User,
+  MoreVertical,
+  X,
+  RefreshCw,
+  CheckCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,6 +44,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Popover,
   PopoverContent,
@@ -69,6 +80,7 @@ import { z } from "zod";
 
 export default function AppuntamentiPage() {
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -76,6 +88,27 @@ export default function AppuntamentiPage() {
   const { data: appuntamenti, isLoading } = useQuery<Appuntamento[]>({
     queryKey: ["/api/appuntamenti"],
     enabled: isAuthenticated,
+  });
+
+  const cambiaStatoMutation = useMutation({
+    mutationFn: async ({ id, stato }: { id: number; stato: string }) => {
+      const response = await apiRequest("PATCH", `/api/appuntamenti/${id}/stato`, { stato });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/appuntamenti"] });
+      toast({
+        title: "Stato aggiornato",
+        description: "Lo stato dell'appuntamento è stato modificato con successo",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Errore",
+        description: "Impossibile modificare lo stato dell'appuntamento",
+        variant: "destructive",
+      });
+    },
   });
 
   useEffect(() => {
@@ -245,22 +278,77 @@ export default function AppuntamentiPage() {
                   {dayAppuntamenti.map(app => (
                     <div 
                       key={app.id}
-                      className="p-3 rounded-md border border-border hover-elevate cursor-pointer"
+                      className="p-3 rounded-md border border-border hover-elevate group relative"
                       data-testid={`appointment-${app.id}`}
                     >
-                      <div className="flex items-center gap-2 text-sm font-medium mb-1">
-                        <Clock className="w-4 h-4 text-muted-foreground" />
-                        {format(parseISO(app.dataOra.toString()), "HH:mm")}
+                      <div 
+                        className="cursor-pointer"
+                        onClick={() => navigate(`/appuntamenti/${app.id}`)}
+                      >
+                        <div className="flex items-center gap-2 text-sm font-medium mb-1">
+                          <Clock className="w-4 h-4 text-muted-foreground" />
+                          {format(parseISO(app.dataOra.toString()), "HH:mm")}
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <User className="w-4 h-4" />
+                          Cliente ID: {app.clienteId}
+                        </div>
+                        {app.stato && (
+                          <Badge variant="outline" className="mt-2">
+                            {app.stato}
+                          </Badge>
+                        )}
                       </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <User className="w-4 h-4" />
-                        Cliente ID: {app.clienteId}
+                      
+                      <div className="absolute top-2 right-2">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8"
+                              data-testid={`appointment-${app.id}-actions`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                cambiaStatoMutation.mutate({ id: app.id, stato: "chiuso" });
+                              }}
+                              data-testid={`appointment-${app.id}-close`}
+                            >
+                              <CheckCircle className="mr-2 h-4 w-4" />
+                              Chiudi
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                cambiaStatoMutation.mutate({ id: app.id, stato: "rinviato" });
+                              }}
+                              data-testid={`appointment-${app.id}-postpone`}
+                            >
+                              <RefreshCw className="mr-2 h-4 w-4" />
+                              Rinvia
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                cambiaStatoMutation.mutate({ id: app.id, stato: "annullato" });
+                              }}
+                              className="text-destructive focus:text-destructive"
+                              data-testid={`appointment-${app.id}-cancel`}
+                            >
+                              <X className="mr-2 h-4 w-4" />
+                              Annulla
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
-                      {app.stato && (
-                        <Badge variant="outline" className="mt-2">
-                          {app.stato}
-                        </Badge>
-                      )}
                     </div>
                   ))}
                 </div>
