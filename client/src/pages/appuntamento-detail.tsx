@@ -92,6 +92,16 @@ export default function AppuntamentoDetailPage() {
     enabled: isAuthenticated,
   });
 
+  const { data: cliente } = useQuery<{
+    nome: string;
+    cognome: string;
+    telefono: string | null;
+    email: string | null;
+  }>({
+    queryKey: [`/api/clienti/${appuntamento?.clienteId}/details`],
+    enabled: isAuthenticated && !!appuntamento?.clienteId,
+  });
+
   const { data: currentUser } = useQuery<{ role: string }>({
     queryKey: ["/api/auth/user"],
     enabled: isAuthenticated,
@@ -307,22 +317,41 @@ export default function AppuntamentoDetailPage() {
         <CardHeader>
           <CardTitle className="font-heading">Informazioni Appuntamento</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div>
-            <p className="text-sm text-muted-foreground">Cliente</p>
-            <p className="font-medium">Cliente ID: {appuntamento.clienteId}</p>
+        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-3">
+            <div>
+              <p className="text-sm text-muted-foreground mb-1">Cliente</p>
+              {cliente ? (
+                <div className="space-y-0.5">
+                  <p className="font-medium text-lg">{cliente.nome} {cliente.cognome}</p>
+                  {cliente.telefono && (
+                    <p className="text-sm text-muted-foreground">{cliente.telefono}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="font-medium">Cliente ID: {appuntamento.clienteId}</p>
+              )}
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground mb-1">Operatrice</p>
+              {appuntamento.operatoreId ? (
+                <p className="font-medium text-lg">
+                  {operatori?.find(o => o.id === appuntamento.operatoreId)?.nome || "Non assegnata"} {operatori?.find(o => o.id === appuntamento.operatoreId)?.cognome || ""}
+                </p>
+              ) : (
+                <p className="font-medium">Non assegnata</p>
+              )}
+            </div>
           </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Cabina</p>
-            <p className="font-medium">{appuntamento.cabina ? `Cabina ${appuntamento.cabina}` : "Non assegnata"}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Operatrice</p>
-            <p className="font-medium">{appuntamento.operatoreId ? `ID: ${appuntamento.operatoreId}` : "Non assegnata"}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Presenza</p>
-            <p className="font-medium">{appuntamento.presenza === true ? "Presente" : appuntamento.presenza === false ? "Assente" : "Da confermare"}</p>
+          <div className="space-y-3">
+            <div>
+              <p className="text-sm text-muted-foreground mb-1">Cabina</p>
+              <p className="font-medium">{appuntamento.cabina ? `Cabina ${appuntamento.cabina}` : "Non assegnata"}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground mb-1">Presenza</p>
+              <p className="font-medium">{appuntamento.presenza === true ? "Presente" : appuntamento.presenza === false ? "Assente" : "Da confermare"}</p>
+            </div>
           </div>
         </CardContent>
       </Card>
