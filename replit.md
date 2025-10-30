@@ -31,6 +31,15 @@ Preferred communication style: Simple, everyday language.
 - **Endpoints:** Organized by domain (e.g., `/api/auth`, `/api/clienti`, `/api/appuntamenti`, `/api/trattamenti`, etc.).
 - **Responses:** Standardized JSON responses with HTTP status codes for error handling.
 
+### Appointment State Management
+- **Stati Available:** `in_attesa` (default), `chiuso`, `rinviato`, `annullato`
+- **State Transitions:** Managed via PATCH `/api/appuntamenti/:id/stato` endpoint with automatic `presenza` updates:
+  - `chiuso` → sets `presenza=true` (client attended)
+  - `rinviato` / `annullato` → sets `presenza=false` (client did not attend)
+- **Role-Based Permissions:** Appointments in final states (`chiuso`, `rinviato`, `annullato`) become read-only for `operatrice` users but remain editable for `gestore` and `amministratore` roles.
+- **Read-Only Mode:** When active, disables treatment instance editing (add/edit/delete), displays "Sola lettura" badge, and hides action buttons.
+- **Treatment Instance Validation:** All treatment instances require `zona`, `step`, `operatoreId`, `durata`, `prezzo` fields (enforced by schema validation to prevent database constraint violations).
+
 ## External Dependencies
 
 ### Core Dependencies
