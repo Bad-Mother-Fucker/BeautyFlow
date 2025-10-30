@@ -627,7 +627,6 @@ function IstanzaDialog({
       trattamentoId: editingInstance.trattamentoId,
       zona: editingInstance.zona,
       step: editingInstance.step,
-      operatoreId: editingInstance.operatoreId,
       durata: editingInstance.durata,
       prezzo: editingInstance.prezzo,
       joule: editingInstance.joule || null,
@@ -637,7 +636,6 @@ function IstanzaDialog({
       trattamentoId: 0,
       zona: "",
       step: 1,
-      operatoreId: 0,
       durata: 60,
       prezzo: "0",
       joule: null,
@@ -778,55 +776,27 @@ function IstanzaDialog({
               />
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="step"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Step</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number" 
-                        {...field} 
-                        value={field.value || ""} 
-                        onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
-                        placeholder="1, 2, 3..." 
-                        data-testid="input-step" 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="operatoreId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Operatrice</FormLabel>
-                    <Select
-                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
-                      value={field.value?.toString() || undefined}
-                    >
-                      <FormControl>
-                        <SelectTrigger data-testid="select-operatore">
-                          <SelectValue placeholder="Seleziona operatrice" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {operatori.map((op) => (
-                          <SelectItem key={op.id} value={op.id.toString()}>
-                            {op.nome} {op.cognome}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="step"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Step</FormLabel>
+                  <FormControl>
+                    <Input 
+                      type="number" 
+                      {...field} 
+                      value={field.value || ""} 
+                      onChange={(e) => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
+                      placeholder="1, 2, 3..." 
+                      data-testid="input-step" 
+                    />
+                  </FormControl>
+                  <FormDescription>Numero della seduta per questo cliente</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <FormField

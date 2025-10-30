@@ -348,7 +348,7 @@ export const appuntamentiTrattamenti = pgTable("appuntamenti_trattamenti", {
   // Instance-specific fields (filled by operatrice during appointment creation)
   zona: varchar("zona", { length: 255 }).notNull(), // Selected version/zone from trattamento.versioni
   step: integer("step").notNull(), // Treatment step/session number for this client
-  operatoreId: integer("operatore_id").references(() => operatori.id).notNull(), // Operator performing treatment
+  operatoreId: integer("operatore_id").references(() => operatori.id), // Operator assigned on appointment closure
   durata: integer("durata").notNull(), // Duration in minutes for this instance
   prezzo: decimal("prezzo", { precision: 10, scale: 2 }).notNull(), // Price (standard or manually entered)
   
@@ -589,7 +589,7 @@ export const insertAppuntamentoTrattamentoSchema = z.object({
   trattamentoId: z.number(),
   zona: z.string().min(1, "Seleziona una versione/zona"),
   step: z.number().min(1, "Inserisci lo step"),
-  operatoreId: z.number().min(1, "Seleziona un'operatrice"),
+  operatoreId: z.number().optional(),
   durata: z.number().min(1, "Inserisci la durata"),
   prezzo: z.string().min(1, "Inserisci il prezzo"),
   joule: z.number().nullable().optional(),
