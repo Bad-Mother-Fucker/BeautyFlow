@@ -587,11 +587,11 @@ export const insertAppuntamentoSchema = createInsertSchema(appuntamenti, {}).omi
 export const insertAppuntamentoTrattamentoSchema = z.object({
   appuntamentoId: z.number(),
   trattamentoId: z.number(),
-  zona: z.string().nullable().optional(),
-  step: z.number().nullable().optional(),
-  operatoreId: z.number().nullable().optional(),
-  durata: z.number().nullable().optional(),
-  prezzo: z.string(),
+  zona: z.string().min(1, "Seleziona una versione/zona"),
+  step: z.number().min(1, "Inserisci lo step"),
+  operatoreId: z.number().min(1, "Seleziona un'operatrice"),
+  durata: z.number().min(1, "Inserisci la durata"),
+  prezzo: z.string().min(1, "Inserisci il prezzo"),
   joule: z.number().nullable().optional(),
   impulsi: z.number().nullable().optional(),
 });
