@@ -186,7 +186,7 @@ export default function AppuntamentoDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={appuntamento.stato === "chiuso" ? "default" : "secondary"} className="text-sm">
-            {appuntamento.stato || "in_attesa"}
+            {appuntamento.stato || "aperto"}
           </Badge>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

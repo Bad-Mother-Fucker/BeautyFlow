@@ -745,7 +745,7 @@ export class DatabaseStorage implements IStorage {
 
   async updateAppuntamentoStato(
     id: number, 
-    stato: 'in_attesa' | 'chiuso' | 'rinviato' | 'annullato'
+    stato: 'aperto' | 'chiuso' | 'rinviato' | 'annullato'
   ): Promise<Appuntamento> {
     // Determine presenza based on stato
     const presenza = stato === 'chiuso' ? true : stato === 'rinviato' || stato === 'annullato' ? false : undefined;

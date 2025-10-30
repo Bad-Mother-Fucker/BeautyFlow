@@ -53,7 +53,7 @@ export type User = typeof users.$inferSelect;
 // ============================================
 
 export const statoOpportunityEnum = pgEnum('stato_opportunity', ['aperta', 'chiusa_win', 'chiusa_loss']);
-export const statoAppuntamentoEnum = pgEnum('stato_appuntamento', ['in_attesa', 'chiuso', 'rinviato', 'annullato']);
+export const statoAppuntamentoEnum = pgEnum('stato_appuntamento', ['aperto', 'chiuso', 'rinviato', 'annullato']);
 export const tipoPromozioneEnum = pgEnum('tipo_promozione', ['sconto_percentuale', 'pacchetto', 'valore_fisso']);
 export const tipoProdottoEnum = pgEnum('tipo_prodotto', ['retail', 'cabina', 'altro']);
 export const statoOrdineEnum = pgEnum('stato_ordine', ['in_corso', 'ricevuto', 'annullato']);
@@ -192,7 +192,7 @@ export const appuntamenti = pgTable("appuntamenti", {
   incassoPrevisto: decimal("incasso_previsto", { precision: 10, scale: 2 }),
   opportunityId: integer("opportunity_id"), // Can reference opportunity_customer
   keapId: integer("keap_id"),
-  stato: statoAppuntamentoEnum("stato").notNull().default('in_attesa'),
+  stato: statoAppuntamentoEnum("stato").notNull().default('aperto'),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

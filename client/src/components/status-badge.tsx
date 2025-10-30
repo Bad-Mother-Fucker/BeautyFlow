@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 type StatusType = 
-  | 'in_attesa' | 'chiuso' | 'rinviato' | 'annullato' // Appuntamento stati
+  | 'aperto' | 'chiuso' | 'rinviato' | 'annullato' // Appuntamento stati
   | 'aperta' | 'chiusa_win' | 'chiusa_loss' // Opportunity stati
   | 'in_corso' | 'ricevuto' // Ordine stati
   | 'attiva' | 'inattiva'; // Generic active/inactive
@@ -16,8 +16,8 @@ interface StatusBadgeProps {
 
 const statusConfig: Record<StatusType, { label: string; className: string }> = {
   // Appointment statuses
-  in_attesa: {
-    label: "In Attesa",
+  aperto: {
+    label: "Aperto",
     className: "bg-[#00BCD4]/10 text-[#00BCD4] border-[#00BCD4]/20",
   },
   chiuso: {

@@ -424,7 +424,7 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
       incassoPrevisto: null,
       opportunityId: null,
       keapId: null,
-      stato: "in_attesa",
+      stato: "aperto",
     },
   });
 
@@ -674,7 +674,7 @@ function AppuntamentoDialog({ children }: { children: React.ReactNode }) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="in_attesa">In Attesa</SelectItem>
+                      <SelectItem value="aperto">Aperto</SelectItem>
                       <SelectItem value="chiuso">Chiuso</SelectItem>
                       <SelectItem value="rinviato">Rinviato</SelectItem>
                       <SelectItem value="annullato">Annullato</SelectItem>

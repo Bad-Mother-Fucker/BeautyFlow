@@ -417,7 +417,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       const { stato } = req.body;
       
-      if (!['in_attesa', 'chiuso', 'rinviato', 'annullato'].includes(stato)) {
+      if (!['aperto', 'chiuso', 'rinviato', 'annullato'].includes(stato)) {
         return res.status(400).json({ message: "Invalid stato value" });
       }
       

@@ -32,7 +32,7 @@ Preferred communication style: Simple, everyday language.
 - **Responses:** Standardized JSON responses with HTTP status codes for error handling.
 
 ### Appointment State Management
-- **Stati Available:** `in_attesa` (default), `chiuso`, `rinviato`, `annullato`
+- **Stati Available:** `aperto` (default), `chiuso`, `rinviato`, `annullato`
 - **State Transitions:** Managed via PATCH `/api/appuntamenti/:id/stato` endpoint with automatic `presenza` updates:
   - `chiuso` → sets `presenza=true` (client attended)
   - `rinviato` / `annullato` → sets `presenza=false` (client did not attend)
