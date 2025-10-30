@@ -743,6 +743,26 @@ export class DatabaseStorage implements IStorage {
     return appuntamento;
   }
 
+  async updateAppuntamentoStato(
+    id: number, 
+    stato: 'in_attesa' | 'chiuso' | 'rinviato' | 'annullato'
+  ): Promise<Appuntamento> {
+    // Determine presenza based on stato
+    const presenza = stato === 'chiuso' ? true : stato === 'rinviato' || stato === 'annullato' ? false : undefined;
+    
+    const updateData: Partial<InsertAppuntamento> = { stato };
+    if (presenza !== undefined) {
+      updateData.presenza = presenza;
+    }
+
+    const [appuntamento] = await db
+      .update(appuntamenti)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(appuntamenti.id, id))
+      .returning();
+    return appuntamento;
+  }
+
   async deleteAppuntamento(id: number): Promise<void> {
     await db.delete(appuntamenti).where(eq(appuntamenti.id, id));
   }
