@@ -88,6 +88,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Database monitoring endpoint - shows storage usage
+  app.get("/api/admin/db-stats", isAuthenticated, async (req, res) => {
+    try {
+      const stats = await storage.getDatabaseStats();
+      res.json({
+        ...stats,
+        maxSize: '10 GiB',
+        warningThreshold: '7 GiB',
+        message: stats.sizeMB > 7000 
+          ? 'Warning: Approaching database size limit. Consider cleaning old data.'
+          : 'Database size is healthy.',
+      });
+    } catch (error) {
+      console.error("Error fetching database stats:", error);
+      res.status(500).json({ message: "Failed to fetch database stats" });
+    }
+  });
+
   // ============================================
   // Opportunity Lead Routes
   // ============================================

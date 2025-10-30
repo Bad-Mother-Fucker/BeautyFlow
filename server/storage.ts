@@ -187,6 +187,11 @@ export interface IStorage {
     opportunityAperte: number;
     fatturato30Giorni: number;
   }>;
+  getDatabaseStats(): Promise<{
+    sizeMB: number;
+    totalRecords: number;
+    tableBreakdown: { table: string; records: number }[];
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1064,6 +1069,43 @@ export class DatabaseStorage implements IStorage {
       fatturato30Giorni: parseFloat(fatturatoResult?.total || "0"),
     };
   }
+
+  async getDatabaseStats(): Promise<{
+    sizeMB: number;
+    totalRecords: number;
+    tableBreakdown: { table: string; records: number }[];
+  }> {
+    // Get database size in MB
+    const [sizeResult] = await db.execute<{ size_mb: number }>(
+      sql`SELECT pg_database_size(current_database()) / 1024.0 / 1024.0 as size_mb`
+    );
+    const sizeMB = parseFloat(sizeResult.rows[0].size_mb.toString());
+
+    // Get record counts for each table
+    const counts = await Promise.all([
+      db.select({ count: sql<number>`count(*)::int` }).from(users).then(r => ({ table: 'users', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(sessions).then(r => ({ table: 'sessions', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(operatori).then(r => ({ table: 'operatori', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(contatti).then(r => ({ table: 'contatti', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(clienti).then(r => ({ table: 'clienti', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(trattamenti).then(r => ({ table: 'trattamenti', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(prodotti).then(r => ({ table: 'prodotti', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(promozioni).then(r => ({ table: 'promozioni', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(appuntamenti).then(r => ({ table: 'appuntamenti', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(acquisti).then(r => ({ table: 'acquisti', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(opportunityLead).then(r => ({ table: 'opportunityLead', records: r[0].count })),
+      db.select({ count: sql<number>`count(*)::int` }).from(opportunityCustomer).then(r => ({ table: 'opportunityCustomer', records: r[0].count })),
+    ]);
+
+    const totalRecords = counts.reduce((sum, item) => sum + item.records, 0);
+
+    return {
+      sizeMB: Math.round(sizeMB * 100) / 100, // Round to 2 decimal places
+      totalRecords,
+      tableBreakdown: counts.filter(c => c.records > 0), // Only show tables with data
+    };
+  }
 }
+
 
 export const storage = new DatabaseStorage();
