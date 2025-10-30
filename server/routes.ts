@@ -421,6 +421,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid stato value" });
       }
       
+      // Permission check: operatrice can only change stato if appointment is 'aperto'
+      const currentAppuntamento = await storage.getAppuntamento(id);
+      if (!currentAppuntamento) {
+        return res.status(404).json({ message: "Appuntamento not found" });
+      }
+      
+      const user = req.user as any;
+      if (user.role === 'operatrice' && currentAppuntamento.stato !== 'aperto') {
+        return res.status(403).json({ 
+          message: "Le operatrici possono cambiare lo stato solo se l'appuntamento è aperto" 
+        });
+      }
+      
       const appuntamento = await storage.updateAppuntamentoStato(id, stato);
       res.json(appuntamento);
     } catch (error) {
