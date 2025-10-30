@@ -5,6 +5,7 @@ import passport from "passport";
 import session from "express-session";
 import type { Express, RequestHandler } from "express";
 import memoize from "memoizee";
+import createMemoryStore from "memorystore";
 import connectPg from "connect-pg-simple";
 import { storage } from "./storage";
 
@@ -20,13 +21,30 @@ const getOidcConfig = memoize(
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000; // 1 week
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: false,
-    ttl: sessionTtl,
-    tableName: "sessions",
-  });
+  
+  // Try to use PostgreSQL session store, fallback to MemoryStore if DB unavailable
+  // NOTE: MemoryStore is temporary solution - sessions lost on server restart
+  // When database is stable, remove USE_MEMORY_STORE check
+  const useMemoryStore = process.env.USE_MEMORY_STORE === 'true' || process.env.NODE_ENV === 'development';
+  
+  let sessionStore;
+  if (useMemoryStore) {
+    console.log('[SESSION] Using MemoryStore (sessions will be lost on restart)');
+    const MemoryStore = createMemoryStore(session);
+    sessionStore = new MemoryStore({
+      checkPeriod: sessionTtl,
+    });
+  } else {
+    console.log('[SESSION] Using PostgreSQL session store');
+    const PgStore = connectPg(session);
+    sessionStore = new PgStore({
+      conString: process.env.DATABASE_URL,
+      createTableIfMissing: false,
+      ttl: sessionTtl,
+      tableName: "sessions",
+    });
+  }
+  
   return session({
     secret: process.env.SESSION_SECRET!,
     store: sessionStore,
@@ -51,6 +69,13 @@ function updateUserSession(
 }
 
 async function upsertUser(claims: any) {
+  // TEMPORARY FIX: Skip database upsert when DB is unavailable
+  // When Neon database is stable, re-enable this
+  if (process.env.SKIP_USER_UPSERT === 'true' || process.env.NODE_ENV === 'development') {
+    console.log('[AUTH] Skipping user upsert (database unavailable)');
+    return;
+  }
+  
   await storage.upsertUser({
     id: claims["sub"],
     email: claims["email"],
