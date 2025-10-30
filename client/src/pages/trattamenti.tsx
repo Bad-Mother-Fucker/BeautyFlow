@@ -15,6 +15,7 @@ import { ClipboardList, Plus, Edit2, Trash2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertTrattamentoSchema } from "@shared/schema";
@@ -216,10 +217,22 @@ export default function TrattamentiPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Tipo *</FormLabel>
-                      <FormControl>
-                        <Input {...field} placeholder="Es: epilazione, pulizia_viso, peeling" data-testid="input-tipo" />
-                      </FormControl>
-                      <FormDescription>Categoria del trattamento (minuscolo, senza spazi)</FormDescription>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-tipo">
+                            <SelectValue placeholder="Seleziona tipo trattamento" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="epilazione">Epilazione</SelectItem>
+                          <SelectItem value="pulizia viso">Pulizia Viso</SelectItem>
+                          <SelectItem value="laser">Laser</SelectItem>
+                          <SelectItem value="ipl">IPL</SelectItem>
+                          <SelectItem value="peeling">Peeling</SelectItem>
+                          <SelectItem value="massaggio">Massaggio</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>Categoria del trattamento</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -410,9 +423,22 @@ export default function TrattamentiPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Tipo *</FormLabel>
-                    <FormControl>
-                      <Input {...field} data-testid="input-edit-tipo" />
-                    </FormControl>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-edit-tipo">
+                          <SelectValue placeholder="Seleziona tipo trattamento" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="epilazione">Epilazione</SelectItem>
+                        <SelectItem value="pulizia viso">Pulizia Viso</SelectItem>
+                        <SelectItem value="laser">Laser</SelectItem>
+                        <SelectItem value="ipl">IPL</SelectItem>
+                        <SelectItem value="peeling">Peeling</SelectItem>
+                        <SelectItem value="massaggio">Massaggio</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>Categoria del trattamento</FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}

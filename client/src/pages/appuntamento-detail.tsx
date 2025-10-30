@@ -416,8 +416,10 @@ export default function AppuntamentoDetailPage() {
               {istanze.map((istanza) => {
                 const trattamento = trattamenti?.find(t => t.id === istanza.trattamentoId);
                 const operatore = operatori?.find(o => o.id === istanza.operatoreId);
-                const requiresLaser = trattamento?.tipo.toLowerCase().includes("laser") || 
-                                     trattamento?.tipo.toLowerCase().includes("ipl");
+                const tipoLower = trattamento?.tipo.toLowerCase() || "";
+                const requiresLaser = tipoLower.includes("laser") || 
+                                     tipoLower.includes("ipl") ||
+                                     tipoLower.includes("epilazione");
                 
                 return (
                   <Card key={istanza.id} className="hover-elevate" data-testid={`card-istanza-${istanza.id}`}>
@@ -426,7 +428,6 @@ export default function AppuntamentoDetailPage() {
                         <div className="flex-1 space-y-2">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h3 className="font-semibold text-lg">{trattamento?.nome || "Trattamento sconosciuto"}</h3>
-                            <Badge variant="outline">{trattamento?.tipo || "N/A"}</Badge>
                             {istanza.zona && <Badge variant="secondary">{istanza.zona}</Badge>}
                             {istanza.step && <Badge>Step {istanza.step}</Badge>}
                           </div>
@@ -697,8 +698,10 @@ function IstanzaDialog({
   };
 
   const versioniRecord = selectedTrattamento?.versioni as Record<string, number> | undefined;
-  const requiresLaser = selectedTrattamento?.tipo.toLowerCase().includes("laser") || 
-                       selectedTrattamento?.tipo.toLowerCase().includes("ipl");
+  const tipoLower = selectedTrattamento?.tipo.toLowerCase() || "";
+  const requiresLaser = tipoLower.includes("laser") || 
+                       tipoLower.includes("ipl") ||
+                       tipoLower.includes("epilazione");
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
